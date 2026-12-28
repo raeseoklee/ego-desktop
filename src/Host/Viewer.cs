@@ -9,46 +9,86 @@ using System.Windows.Threading;
 partial class Host
 {
     Resolution desktop=Resolution.Read("resolution.txt");
-    readonly Grid stage=new() { Background=Brush("#0B1020"),ClipToBounds=true };
-    readonly TextBlock metrics=new(){ Foreground=Brush("#C4CDE2"),FontSize=13,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,16,0) };
-    readonly Button zoom=new();
+    readonly Grid stage=new() { Background=Palette.Stage,ClipToBounds=true };
+    readonly TextBlock explain=new(),metrics=new();
+    readonly Button zoom=new(),settings=new();
+    readonly Border bar=new();
     WindowsFormsHost view;
     readonly System.Windows.Forms.Panel surface = new()
     {
-        BackColor=System.Drawing.Color.FromArgb(11,16,32),
+        BackColor=Ui.Gdi(Palette.Stage),
         AutoScroll=true
     };
     bool native;
     int resizeTicks;
     Lease resizing;
     Resolution requested;
-    static SolidColorBrush Brush(string hex) => new((Color)ColorConverter.ConvertFromString(hex));
     void LayoutDesktop()
     {
         if (view==null || stage.ActualWidth < 1 || stage.ActualHeight < 1) return;
         var dpi=VisualTreeHelper.GetDpi(stage);
-        var w=Math.Floor(stage.ActualWidth*dpi.DpiScaleX);
-        var h=Math.Floor(stage.ActualHeight*dpi.DpiScaleY);
-        var fit=Resolution.Fit(w,h,desktop.Width,desktop.Height);
+        var w=Math.Round(stage.ActualWidth*dpi.DpiScaleX);
+        var h=Math.Round(stage.ActualHeight*dpi.DpiScaleY);
+        var fit=FitView(w,h,desktop);
         view.Width=(native ? Math.Min(w,desktop.Width) : fit.Width)/dpi.DpiScaleX;
         view.Height=(native ? Math.Min(h,desktop.Height) : fit.Height)/dpi.DpiScaleY;
         int percent=native ? 100 : (int)Math.Round(100d*fit.Width/desktop.Width);
-        metrics.Text=$"{desktop.Width} × {desktop.Height}    ·    {percent}%";
+        metrics.Text=$"{desktop.Width} × {desktop.Height}, {percent}%";
+    }
+    void BuildBar()
+    {
+        status.FontSize=16;status.FontWeight=FontWeights.Bold;
+        explain.FontSize=14;explain.Margin=new Thickness(14,0,16,0);
+        metrics.FontSize=13;metrics.Margin=new Thickness(0,0,10,0);
+        settings.Content="설정";settings.ToolTip="해상도와 연결 설정을 엽니다.";
+        settings.Click+=delegate {OpenHome();};
+        zoom.Content="원본 100%";zoom.ToolTip="미리보기 배율만 바꿉니다. 실제 해상도는 그대로입니다.";
+        // The horizontal panel leaves the explanation its natural width, so it can be hidden as soon as it would be cut.
+        var room=new StackPanel{Orientation=Orientation.Horizontal,Children={explain}};
+        var strip=new Grid{Height=BarHeight,Margin=new Thickness(20,0,14,0)};
+        foreach(FrameworkElement part in new FrameworkElement[]{status,room,metrics,settings,zoom,back})
+        {
+            strip.ColumnDefinitions.Add(new ColumnDefinition{Width=part==room?new GridLength(1,GridUnitType.Star):GridLength.Auto});
+            Grid.SetColumn(part,strip.Children.Count);
+            strip.Children.Add(part);
+        }
+        foreach(var text in new[]{status,explain,metrics}) text.VerticalAlignment=VerticalAlignment.Center;
+        strip.LayoutUpdated+=delegate {explain.Visibility=explain.DesiredSize.Width<=strip.ColumnDefinitions[1].ActualWidth?Visibility.Visible:Visibility.Hidden;};
+        bar.Child=strip;
+        PaintBar(false);
+    }
+    // The whole bar shows who is driving.
+    void PaintBar(bool driving)
+    {
+        status.Text=driving?"직접 제어":"미리보기";
+        explain.Text=driving?"에이전트가 멈춰 있습니다":"보기만 가능합니다";
+        back.Content=driving?"에이전트에 반환":"직접 제어";
+        back.ToolTip=driving?"이 창을 숨기고 에이전트가 다시 사용할 수 있게 합니다.":"에이전트를 멈추고 이 화면을 직접 조작합니다.";
+        var ground=driving?Palette.You:Palette.Ink;
+        var front=driving?Palette.Ink:Palette.White;
+        bar.Background=ground;
+        status.Foreground=front;
+        explain.Foreground=metrics.Foreground=driving?Palette.Ink:Palette.BarSub;
+        settings.Style=zoom.Style=(Style)Resources[driving?"manualQuiet":"previewQuiet"];
+        back.Style=(Style)Resources[driving?"manualSolid":"previewSolid"];
+        Ui.Caption(this,ground,front);
     }
     void BuildViewer(DockPanel panel)
     {
         UseLayoutRounding=true;
         SnapsToDevicePixels=true;
-        MinWidth=690; MinHeight=440;
+        // The widest agent screens need a low window to fill it.
+        MinWidth=690; MinHeight=180;
         Width=Math.Min(1280,SystemParameters.WorkArea.Width*0.91);
         Height=Math.Min(802,SystemParameters.WorkArea.Height*0.91);
-        Background=Brush("#141B30");
-        FontFamily=new FontFamily("Segoe UI Variable Text, Malgun Gothic");
-        var strip=new DockPanel {Height=62,Margin=new Thickness(16,0,16,0)};
-        DockPanel.SetDock(strip,Dock.Top);
-        panel.Children.Add(strip);
-        zoom.Content="원본 100%";
-        zoom.ToolTip="미리보기 배율만 변경합니다. 실제 해상도는 유지됩니다.";
+        Background=Palette.Stage;
+        FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI, Malgun Gothic");
+        TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
+        Resources=(ResourceDictionary)Application.LoadComponent(new Uri("/EgoDesktop;component/Theme.xaml",UriKind.Relative));
+        BuildBar();
+        WatchSizing();
+        DockPanel.SetDock(bar,Dock.Top);
+        panel.Children.Add(bar);
         zoom.Click+=delegate {
             native=!native;
             surface.AutoScrollPosition=System.Drawing.Point.Empty;
@@ -56,25 +96,9 @@ partial class Host
             if(native) rdp.Size=new System.Drawing.Size(desktop.Width,desktop.Height);
             rdp.AdvancedSettings2.SmartSizing=!native;
             zoom.Content=native?"창에 맞춤":"원본 100%";
+            FitWindow(true);
             LayoutDesktop();
         };
-        var settings=new Button {Content="설정"};
-        settings.Click+=delegate {OpenHome();};
-        foreach (var button in new[]{back,settings,zoom})
-        {
-            button.Foreground=Brushes.White;
-            button.Background=button==back?Brush("#5355D8"):Brush("#28314C");
-            button.BorderThickness=new Thickness(0);
-            button.Style=Ui.ButtonStyle();
-            button.Margin=new Thickness(6,0,0,0);
-            button.Height=34;button.Padding=new Thickness(14,0,14,0);
-            DockPanel.SetDock(button,Dock.Right);strip.Children.Add(button);
-        }
-        status.VerticalAlignment=VerticalAlignment.Center;
-        status.FontSize=14; status.FontWeight=FontWeights.SemiBold;
-        DockPanel.SetDock(status,Dock.Left);
-        strip.Children.Add(status);
-        strip.Children.Add(metrics);
         rdp.Dock=System.Windows.Forms.DockStyle.Fill;
         surface.Controls.Add(rdp);
         view=new WindowsFormsHost {Child=surface,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
@@ -87,6 +111,7 @@ partial class Host
                 desktop=new(e.width,e.height);
                 if(native) rdp.Size=new System.Drawing.Size(desktop.Width,desktop.Height);
                 Log("Display "+desktop);
+                FitWindow();
                 LayoutDesktop();
             }
         };

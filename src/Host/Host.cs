@@ -12,7 +12,7 @@ partial class Host : Window
     [DllImport("wtsapi32.dll")] static extern bool WTSGetChildSessionId(out int id);
     [DllImport("wtsapi32.dll")] static extern bool WTSIsChildSessionsEnabled(out bool enabled);
     readonly AxMsRdpClient10NotSafeForScripting rdp = new AxMsRdpClient10NotSafeForScripting();
-    readonly TextBlock status = new TextBlock { Margin = new Thickness(12) };
+    readonly TextBlock status = new TextBlock();
     readonly int parent = Process.GetCurrentProcess().SessionId;
     void Log(string message)
     {
@@ -23,21 +23,20 @@ partial class Host : Window
     int child;
     Lease manual;
     string pause;
-    readonly System.Windows.Forms.NotifyIcon tray = new System.Windows.Forms.NotifyIcon();
-    readonly Button back = new Button { Margin = new Thickness(6), Padding = new Thickness(12, 4, 12, 4) };
+    readonly Button back = new Button();
     void ShowDesktop(bool interactive)
     {
         if (child == 0 || (manual != null && !interactive)) return;
         rdp.Enabled = interactive;
-        back.Content = interactive ? "에이전트에 반환" : "직접 제어";
-        status.Text=interactive?"●   직접 제어":"●   미리보기";
-        status.Foreground=interactive?Brush("#FDDC96"):Brush("#5DE9C4");
+        PaintBar(interactive);
         LayoutDesktop();
         Log(interactive ? "Manual control | Agent paused" : "Live preview | Read only");
         WindowStyle = WindowStyle.SingleBorderWindow;
         Opacity = 1; ShowInTaskbar = true; ShowActivated = true;
         if (!IsVisible || WindowState==WindowState.Minimized) WindowState=WindowState.Normal;
+        FitWindow();
         Show(); Activate();
+        FitWindow();
         if(interactive) rdp.Focus();
     }
     void RequestControl()
@@ -53,7 +52,7 @@ partial class Host : Window
         if (manual != null) { manual.Dispose(); manual = null; }
 
         if (pause != null) File.Delete(pause);
-        tray.Text = "ego-desktop | Agent";
+        ShowDriver(false);
         Log("Agent control available");
     }
     void PollControl()
@@ -62,7 +61,7 @@ partial class Host : Window
 
         if (manual != null || !File.Exists(pause)) return;
         try { manual = new Lease(child, true); } catch (IOException) { return; }
-        tray.Text = "ego-desktop | Manual";
+        ShowDriver(true);
         ShowDesktop(true);
     }
 
@@ -72,19 +71,10 @@ partial class Host : Window
         Width = 990; Height = 680; ShowActivated = false; ShowInTaskbar = false; WindowStyle = WindowStyle.None; WindowStartupLocation = WindowStartupLocation.CenterScreen; Opacity = 0;
         var panel = new DockPanel();
         BuildViewer(panel);
-        tray.Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath);
+        BuildTray();
         Content=panel;
 
         back.Click += delegate { if (manual == null) RequestControl(); else ReturnControl(); };
-        tray.Text = "ego-desktop | Agent";
-        var menu = new System.Windows.Forms.ContextMenuStrip();
-        menu.Items.Add("Ego Desktop 열기",null,delegate {OpenHome();});
-        menu.Items.Add("미리보기", null, delegate { ShowDesktop(false); });
-        menu.Items.Add("직접 제어", null, delegate { RequestControl(); });
-        menu.Items.Add("에이전트에 반환", null, delegate { if (manual != null) ReturnControl(); });
-        menu.Items.Add("연결 종료",null,delegate {if(manual==null){stopping=true;Close();}});
-        tray.ContextMenuStrip = menu;
-        tray.DoubleClick += delegate { ShowDesktop(false); };
         ContentRendered += delegate
         {
             if (initialized) return;
