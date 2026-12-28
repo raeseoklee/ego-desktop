@@ -18,7 +18,7 @@ async function rpc(method,params,notify=false){
     assert(!done,'MCP server closed');
     const msg=JSON.parse(value);
     if(msg.id!==id)continue;
-    if(msg.error || msg.result.isError) throw Error(JSON.stringify(msg.error??msg.result.content[0]));
+    if(msg.error || msg.result.isError) throw Error(msg.error?.message??msg.result.content[0].text.trim().split(/\r?\n/).slice(-2).join('\n'));
     return msg.result;
   }
 }

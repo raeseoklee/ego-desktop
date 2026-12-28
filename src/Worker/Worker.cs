@@ -36,6 +36,7 @@ class Worker
         [FieldOffset(20)] public int mouseFlags;
     }
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int height, uint flags);
+    [DllImport("user32.dll", EntryPoint="GetWindowLongW")] static extern int GetWindowLong(IntPtr h, int index);
     static string dir;
     static int session, seq;
     static Process app;
@@ -99,12 +100,18 @@ class Worker
                     throw new Exception("Unexpected executable");
                 Log("attached pid=" + s.pid);
                 break;
+            case "minimize": ShowWindowAsync(Window(false), 6); break;
             case "maximize":
                 var target = Window(false);
                 ShowWindowAsync(target, 3);
                 Pause(300);
                 // Bring the requested window above other non-topmost apps in the child only.
-                if (!SetWindowPos(target, IntPtr.Zero, 0, 0, 0, 0, 3)) throw new Exception("Cannot raise target");
+                if ((GetWindowLong(target, -20) & 8) == 0)
+                {
+                    // Windows can place a background process behind the shell. Restore its normal band immediately.
+                    if (!SetWindowPos(target, new IntPtr(-1), 0, 0, 0, 0, 3)) throw new Exception("Cannot raise target");
+                    if (!SetWindowPos(target, new IntPtr(-2), 0, 0, 0, 0, 3)) throw new Exception("Cannot restore z-order");
+                }
                 break;
             case "record": Window(true); evidence.Record(true); break;
             case "stop_record": evidence.Record(false); break;
@@ -114,7 +121,7 @@ class Worker
                 var h = Window(false);
                 int covering;
                 GetWindowThreadProcessId(WindowFromPoint(p), out covering);
-                if (covering != app.Id) throw new Exception("Click blocked by another process");
+                if (covering != app.Id) throw new Exception("Click blocked by PID "+covering);
                 var hit = GetAncestor(WindowFromPoint(p), 2);
                 if (hit != IntPtr.Zero && GetWindowThreadProcessId(hit, out int owner) != 0 && owner == app.Id) h = hit;
                 if (GetAncestor(WindowFromPoint(p), 2) != h || !SetCursorPos(p.X, p.Y) || Cursor.Position != p || GetAncestor(WindowFromPoint(p), 2) != h) throw new Exception("Pointer outside target, expected " + h + " found " + GetAncestor(WindowFromPoint(p), 2) + " cursor " + Cursor.Position);

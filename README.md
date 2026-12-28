@@ -27,7 +27,7 @@ The host starts hidden. Double-click its notification area icon or choose **Take
 )
 ```
 
-Start each batch with launch (absolute executable path, optional args) or attach (child PID). Use the resulting UI tree and a fresh screenshot to choose coordinates. Additional operations include maximize, click (x, y in child screen pixels), type (text), press (WinForms key names such as ControlKey+S), wait (ms), and capture. Keyboard input and capture require foreground ownership. Click checks the window at the target point. Single-instance apps, launchers that exit immediately, elevated dialogs and apps with incomplete UIA support may require different workflows.
+Start each batch with launch (absolute executable path, optional args) or attach (child PID). Use the resulting UI tree and a fresh screenshot to choose coordinates. Additional operations include maximize, minimize, click (x, y in child screen pixels), type (text), press (WinForms key names such as ControlKey+S), wait (ms), and capture. Keyboard input and capture require foreground ownership. Click checks the window at the target point. Single-instance apps, launchers that exit immediately, elevated dialogs and apps with incomplete UIA support may require different workflows.
 
 ## Connect an MCP client
 

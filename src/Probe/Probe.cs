@@ -11,6 +11,8 @@ class Probe
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, int data, UIntPtr extra);
     [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int mode);
     [STAThread]
     static void Main(string[] args)
     {
@@ -40,7 +42,7 @@ class Probe
                     if (clicks != n || field.Text != new string('7', n)) { write("FAIL input"); form.Close(); return; }
                     if (n == 20) { write("PASS 20 clicks + 20 keys"); form.Close(); return; }
                     Point p = button.PointToScreen(new Point(50 + n * 5, 30));
-                    if (WindowFromPoint(p) != button.Handle || !SetCursorPos(p.X, p.Y) || Cursor.Position != p) { write("STOP pointer"); form.Close(); return; }
+                    if (WindowFromPoint(p) != button.Handle || !SetCursorPos(p.X, p.Y) || Cursor.Position != p) { write("STOP pointer at " + p); form.Close(); return; }
                     if (WindowFromPoint(Cursor.Position) != button.Handle) { write("STOP target"); form.Close(); return; }
                     mouse_event(6, 0, 0, 0, UIntPtr.Zero);
                 }
@@ -53,7 +55,7 @@ class Probe
                 }
                 step++;
             };
-            form.Shown += delegate { form.Activate(); timer.Start(); };
+            form.Shown += delegate { ShowWindow(form.Handle, 9); form.TopMost = false; form.TopMost = true; form.Activate(); timer.Start(); };
             Application.Run(form);
         }
     }
