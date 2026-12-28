@@ -6,14 +6,21 @@ using System.Windows.Forms;
 partial class Host
 {
     readonly NotifyIcon tray=new();
+    System.Drawing.Icon agentIcon,manualIcon;
     void BuildTray()
     {
-        tray.Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath);
+        int size=(int)Math.Round(16*Ui.TrayScale());
+        agentIcon=System.Drawing.Icon.ExtractIcon(Environment.ProcessPath,0,size)??System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath);
+        using(var file=typeof(Host).Assembly.GetManifestResourceStream("Manual.ico")) manualIcon=new System.Drawing.Icon(file,size,size);
         ShowDriver(false);
         tray.ContextMenuStrip=BuildMenu();
         tray.DoubleClick+=delegate {ShowDesktop(false);};
     }
-    void ShowDriver(bool user)=>tray.Text=user?"Ego Desktop, 직접 제어 중":"Ego Desktop";
+    void ShowDriver(bool user)
+    {
+        tray.Icon=user?manualIcon:agentIcon;
+        tray.Text=user?"Ego Desktop, 직접 제어 중":"Ego Desktop";
+    }
     ContextMenuStrip BuildMenu()
     {
         var look=new MenuLook();

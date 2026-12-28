@@ -11,5 +11,6 @@
     <Reference Include="MSTSCLib" HintPath="..\..\bin\MSTSCLib.dll" />
     <Reference Include="AxMSTSCLib" HintPath="..\..\bin\AxMSTSCLib.dll" />
   </ItemGroup>
+  <ItemGroup><EmbeddedResource Include="..\..\assets\EgoDesktop.Manual.ico" LogicalName="Manual.ico" /></ItemGroup>
   <ItemGroup><Compile Include="..\..\Resolution.cs" Link="Resolution.cs" /></ItemGroup>
 </Project>
