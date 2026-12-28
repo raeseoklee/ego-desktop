@@ -1,0 +1,52 @@
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {join} from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {readFileSync,writeFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+
+const bin=join(import.meta.dirname,'..','bin');
+const server=spawn(join(bin,'EgoDesktop.Mcp.exe'),[],{windowsHide:true,stdio:['pipe','pipe','inherit']});
+const lines=createInterface({input:server.stdout})[Symbol.asyncIterator]();
+let seq=0;
+async function rpc(method,params,notify=false){
+  const id=notify?undefined:++seq;
+  server.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');
+  if(notify)return;
+  for(;;){
+    const {value,done}=await lines.next();
+    assert(!done,'MCP server closed');
+    const msg=JSON.parse(value);
+    if(msg.id!==id)continue;
+    if(msg.error || msg.result.isError) throw Error(JSON.stringify(msg.error??msg.result.content[0]));
+    return msg.result;
+  }
+}
+const tool=(name,args={})=>rpc('tools/call',{name,arguments:args});
+const timeout=setTimeout(()=>server.kill(),150000);
+try {
+  await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'ego-smoke',version:'1'}});
+  await rpc('notifications/initialized',{},true);
+  const list=await rpc('tools/list',{});
+  console.log(list.tools.map(t=>t.name));
+  const status=JSON.parse((await tool('session_start')).content[0].text);
+  console.log(status);
+  assert.equal(status.control,'agent');
+  assert(status.child>0 && status.child!==status.parent);
+  const file=join(bin,'mcp-'+randomUUID()+'.rtf');
+  writeFileSync(file,'{\\rtf1\\ansi }');
+  const text='ego-desktop MCP smoke test';
+  const result=await tool('desktop_run',{steps:[
+    {op:'launch',path:join(process.env.ProgramFiles,'Windows NT','Accessories','wordpad.exe'),args:'"'+file+'"'},
+    {op:'maximize'},{op:'wait',ms:600},{op:'snapshot'},
+    {op:'click',x:320,y:260},{op:'type',text},{op:'press',key:'ControlKey+S'},
+    {op:'wait',ms:500},{op:'capture'},{op:'press',key:'Menu+F4'}
+  ]});
+  assert.match(result.content[0].text,/ControlType.Document/);
+  assert(readFileSync(file,'latin1').includes(text));
+  const image=result.content.find(b=>b.type==='image');
+  assert.equal(image.mimeType,'image/png');
+  const png=Buffer.from(image.data,'base64');
+  assert.equal(png.subarray(1,4).toString(),'PNG');
+  console.log('PASS',file,png.length,'bytes');
+} finally { clearTimeout(timeout);server.stdin.end(); }

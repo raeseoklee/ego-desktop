@@ -1,0 +1,15 @@
+bin/
+obj/
+.dotnet/
+.vs/
+.idea/
+*.user
+*.suo
+*.log
+*.dmp
+*.rtf
+*.wsb
+*.vhd*
+*.pfx
+.env*
+artifacts/

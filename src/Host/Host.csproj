@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>EgoDesktop</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>..\..\app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="MSTSCLib" HintPath="..\..\bin\MSTSCLib.dll" />
+    <Reference Include="AxMSTSCLib" HintPath="..\..\bin\AxMSTSCLib.dll" />
+  </ItemGroup>
+</Project>
