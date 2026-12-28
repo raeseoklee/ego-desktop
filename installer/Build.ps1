@@ -1,4 +1,4 @@
-param([string]$Compiler)
+﻿param([string]$Compiler)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 Push-Location $root
@@ -8,7 +8,6 @@ try {
         $Compiler=@("$root\artifacts\inno\tools\ISCC.exe","${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe","$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object {Test-Path $_} | Select-Object -First 1
     }
     if(!$Compiler){throw 'Install Inno Setup 6 or supply -Compiler with the path to ISCC.exe'}
-    if(!(Test-Path bin\AxMSTSCLib.dll)){& .\build.ps1}
     $stage=New-Item -ItemType Directory -Path "$root\artifacts\stage-$([guid]::NewGuid())" -Force
     foreach($component in 'Worker','Host'){
         & $dotnet publish "src\$component" -c Release -r win-x64 --self-contained true -p:AppHostRelativeDotNet= -p:AppHostDotNetSearch= -p:DebugType=None -p:PublishDir="$stage" -v:q
@@ -19,10 +18,18 @@ try {
     & $dotnet publish src\Mcp -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:AppHostRelativeDotNet= -p:AppHostDotNetSearch= -p:DebugType=None -p:PublishDir="$mcp" -v:q
     if($LASTEXITCODE){throw "MCP publish failed"}
     Copy-Item "$mcp\EgoDesktop.Mcp.exe" $stage
-    foreach($file in 'EgoDesktop.exe','EgoDesktop.Mcp.exe','Worker.exe','AxMSTSCLib.dll','MSTSCLib.dll','coreclr.dll'){
+    foreach($file in 'EgoDesktop.exe','EgoDesktop.Mcp.exe','Worker.exe','coreclr.dll'){
         if(!(Test-Path "$stage\$file")){throw "Missing $file"}
     }
-    & $Compiler /Qp "/DStage=$stage" "$PSScriptRoot\EgoDesktop.iss"
+    & "$PSScriptRoot\Notices.ps1" -Stage $stage -McpManifest "$root\src\Mcp\bin\Release\net10.0-windows\win-x64\EgoDesktop.Mcp.deps.json"
+    $excluded=Get-ChildItem $stage -File -Recurse | Where-Object Name -in 'mstscax.dll','AxImp.exe','AxMSTSCLib.dll','MSTSCLib.dll'
+    if($excluded){throw "Unexpected RDP binaries in setup: $excluded"}
+    $version=([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+    if($version -notmatch '^\d+\.\d+\.\d+$'){throw "Invalid release version: $version"}
+    & $Compiler /Qp "/DStage=$stage" "/DReleaseVersion=$version" "$PSScriptRoot\EgoDesktop.iss"
     if($LASTEXITCODE){throw 'Setup compilation failed'}
-    Get-FileHash artifacts\EgoDesktop-0.2.0-win-x64.exe
+    $name="EgoDesktop-$version-win-x64.exe"
+    $hash=Get-FileHash "artifacts\$name" -Algorithm SHA256
+    "$($hash.Hash)  $name" | Set-Content "artifacts\$name.sha256" -Encoding ascii
+    $hash
 } finally {Pop-Location}

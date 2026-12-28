@@ -18,12 +18,12 @@ sealed class Scene : FrameworkElement
     static readonly DependencyProperty HandProperty=DependencyProperty.Register("Hand",typeof(double),typeof(Scene),
         new FrameworkPropertyMetadata(0d,FrameworkPropertyMetadataOptions.AffectsRender));
 
-    (SceneState State,Resolution Host,Resolution Agent,bool Draft)? shown;
+    (SceneState State,Resolution Host,Resolution Agent,bool Draft,bool Korean)? shown;
 
     // Draft marks an agent size that is typed but not applied yet.
     public void Show(SceneState state,Resolution host,Resolution size,bool draft)
     {
-        var next=(state,host,size,draft);
+        var next=(state,host,size,draft,Loc.IsKorean);
         if(shown==next) return;
         double hand=state==SceneState.Manual?1:0;
         bool first=!shown.HasValue,moved=!first && (shown.Value.State==SceneState.Manual)!=(state==SceneState.Manual);
@@ -31,18 +31,18 @@ sealed class Scene : FrameworkElement
         if(moved && IsVisible && SystemParameters.ClientAreaAnimation)
             BeginAnimation(HandProperty,new DoubleAnimation(hand,TimeSpan.FromMilliseconds(300)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
         else if(moved || first) {BeginAnimation(HandProperty,null);SetValue(HandProperty,hand);}
-        AutomationProperties.SetName(this,$"이 PC {Pixels(host)}, 에이전트 화면 {Pixels(size)}{(draft?", 적용 전":"")}. "+state switch {
-            SceneState.Manual=>"사용자가 에이전트 화면을 직접 제어하고 있습니다.",
-            SceneState.Agent=>"에이전트가 화면을 쓸 수 있습니다. 사용자는 이 PC를 사용합니다.",
-            SceneState.Connecting=>"에이전트 화면을 연결하고 있습니다.",
-            _=>"에이전트 화면이 꺼져 있습니다."});
+        AutomationProperties.SetName(this,string.Format(Loc.Text("SceneDescription"),Pixels(host),Pixels(size),draft?Loc.Text("Draft"):"")+state switch {
+            SceneState.Manual=>Loc.Text("ManualDescription"),
+            SceneState.Agent=>Loc.Text("AgentDescription"),
+            SceneState.Connecting=>Loc.Text("ConnectingDescription"),
+            _=>Loc.Text("OfflineDescription")});
         InvalidateVisual();
     }
     static string Pixels(Resolution r)=>$"{r.Width} × {r.Height}";
 
     protected override void OnRender(DrawingContext dc)
     {
-        if(shown is not var (state,host,size,draft)) return;
+        if(shown is not var (state,host,size,draft,_)) return;
         double wide=Math.Min(ActualWidth,MaxWide),tall=Math.Min(ActualHeight-Above-Below,MaxTall);
         if(wide<40 || tall<30) return;
         double dpi=VisualTreeHelper.GetDpi(this).PixelsPerDip;
@@ -72,9 +72,9 @@ sealed class Scene : FrameworkElement
             Box(dc,null,pen,far,radius);
         }
 
-        var name=Label("이 PC",Pixels(host),dpi);
+        var name=Label(Loc.Text("Local"),Pixels(host),dpi);
         dc.DrawText(name,new Point(0,Snap(top-Above+(18-name.Height)/2)));
-        var other=Label("에이전트 화면",Pixels(size)+(draft?", 적용 전":""),dpi);
+        var other=Label(Loc.Text("Remote"),Pixels(size)+(draft?Loc.Text("Draft"):""),dpi);
         dc.DrawText(other,new Point(Snap(Math.Max(0,far.Right-other.Width)),Snap(far.Bottom+9+(18-other.Height)/2)));
 
         double cursor=Math.Clamp(shortest*.42,16,34),hand=(double)GetValue(HandProperty);

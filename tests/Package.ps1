@@ -1,0 +1,34 @@
+# Run from the repository root with PowerShell 7.
+$ErrorActionPreference='Stop'
+$version=([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+$exe=Get-Item "artifacts/EgoDesktop-$version-win-x64.exe"
+if((Get-Content "$exe.sha256") -ne "$((Get-FileHash $exe).Hash)  $($exe.Name)"){throw 'Bad installer checksum'}
+$en=Get-Content src/Host/en.json -Raw | ConvertFrom-Json -AsHashtable
+$ko=Get-Content src/Host/ko.json -Raw | ConvertFrom-Json -AsHashtable
+if(Compare-Object @($en.Keys) @($ko.Keys) -CaseSensitive){throw 'Translation keys differ'}
+foreach($key in $en.Keys){
+    if(!$en[$key] -or !$ko[$key]){throw "Empty message $key"}
+    $placeholders=foreach($text in $en[$key],$ko[$key]){
+        ([regex]::Matches($text,'\{\d+\}').Value | Sort-Object) -join ','
+    }
+    if($placeholders[0] -ne $placeholders[1]){throw "Bad placeholders in $key"}
+}
+$oldBin=$env:EGO_TEST_BIN
+try {
+    foreach($language in 'en','ko'){
+        $dir=Join-Path $env:TEMP "EgoDesktop-package-$([guid]::NewGuid())"
+        $argsList="/VERYSILENT /SUPPRESSMSGBOXES /SP- /NORESTART /PackageTest=1 /NOICONS /DIR=`"$dir`""
+        if($language -eq 'ko'){$argsList+=' /LANG=ko'}
+        $result=Start-Process $exe.FullName -ArgumentList $argsList -WindowStyle Hidden -Wait -PassThru
+        if($result.ExitCode -ne 0){throw "Setup failed: $($result.ExitCode)"}
+        if((Get-Content "$dir/language.txt") -ne $language){throw "Unexpected language for $language"}
+        foreach($file in 'EgoDesktop.exe','Worker.exe','EgoDesktop.Mcp.exe','LICENSE','THIRD-PARTY-NOTICES.md','licenses/Packages.txt','licenses/MCP-LICENSE','licenses/Runtime-MIT.txt'){
+            if(!(Test-Path "$dir/$file" -PathType Leaf)){throw "Missing $file"}
+        }
+        if((Get-Item "$dir/EgoDesktop.exe").VersionInfo.ProductVersion.Split('+')[0] -ne $version){throw 'Incorrect product version'}
+        $env:EGO_TEST_BIN=$dir
+        node tests/mcp.mjs --discovery-only
+        if($LASTEXITCODE){throw "MCP failed for $language"}
+        Write-Host "PASS $language setup and MCP discovery"
+    }
+} finally { $env:EGO_TEST_BIN=$oldBin }

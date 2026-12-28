@@ -7,10 +7,9 @@
     <UseWPF>true</UseWPF>
     <ApplicationManifest>..\..\app.manifest</ApplicationManifest>
   </PropertyGroup>
-  <ItemGroup>
-    <Reference Include="MSTSCLib" HintPath="..\..\bin\MSTSCLib.dll" />
-    <Reference Include="AxMSTSCLib" HintPath="..\..\bin\AxMSTSCLib.dll" />
-  </ItemGroup>
   <ItemGroup><EmbeddedResource Include="..\..\assets\EgoDesktop.Manual.ico" LogicalName="Manual.ico" /></ItemGroup>
   <ItemGroup><Compile Include="..\..\Resolution.cs" Link="Resolution.cs" /></ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="en.json;ko.json" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

@@ -27,9 +27,9 @@
    <DockPanel Grid.Row="3">
     <TextBlock Name="Edition" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="12" Foreground="{x:Static c:Palette.Sub}"/>
     <StackPanel Orientation="Horizontal">
-     <Button Name="Primary" Click="Connect" Style="{StaticResource main}"/>
-     <Button Name="Manual" Click="TakeOver" Style="{StaticResource line}" Content="직접 제어" Margin="8,0,0,0"/>
-     <Button Name="Stop" Click="Disconnect" Style="{StaticResource text}" Content="연결 종료" Margin="8,0,0,0"/>
+     <Button Name="Primary" Padding="12,0" Click="Connect" Style="{StaticResource main}"/>
+     <Button Name="Manual" Padding="12,0" Click="TakeOver" Style="{StaticResource line}" Content="{DynamicResource Loc.TakeOver}" Margin="8,0,0,0"/>
+     <Button Name="Stop" Padding="6,0" Click="Disconnect" Style="{StaticResource text}" Content="{DynamicResource Loc.Disconnect}" Margin="8,0,0,0"/>
     </StackPanel>
    </DockPanel>
   </Grid>
@@ -41,23 +41,27 @@
     </Border>
     <ScrollViewer Style="{StaticResource scroller}">
      <StackPanel Margin="24,20,24,4">
-      <TextBlock Text="테스트 화면 해상도" Style="{StaticResource heading}"/>
-      <TextBlock Style="{StaticResource about}">에이전트 화면의 실제 픽셀 크기입니다.<LineBreak/>미리보기 창을 조절해도 바뀌지 않습니다.</TextBlock>
+      <DockPanel>
+       <Button Name="SwitchLanguage" DockPanel.Dock="Right" Click="ChangeLanguage" Style="{StaticResource text}"
+               Height="28" Padding="8,0" ToolTip="{DynamicResource Loc.Language}" AutomationProperties.Name="{DynamicResource Loc.Language}"/>
+       <TextBlock Text="{DynamicResource Loc.Resolution}" Style="{StaticResource heading}" VerticalAlignment="Center"/>
+      </DockPanel>
+      <TextBlock Style="{StaticResource about}" Text="{DynamicResource Loc.ResolutionHint}"/>
       <Grid Name="SizeRow" Background="Transparent" ToolTipService.ShowOnDisabled="True">
        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-       <ComboBox Name="Sizes" Style="{StaticResource combo}" AutomationProperties.Name="테스트 화면 해상도"/>
-       <Button Name="Restore" Grid.Column="1" Style="{StaticResource text}" Content="기본값" Click="Reset" Margin="8,0,0,0"/>
-       <Button Name="Apply" Grid.Column="2" Style="{StaticResource soft}" Content="적용" Click="Change" Margin="8,0,0,0"/>
+       <ComboBox Name="Sizes" Style="{StaticResource combo}" AutomationProperties.Name="{DynamicResource Loc.Resolution}"/>
+       <Button Name="Restore" Grid.Column="1" Style="{StaticResource text}" Content="{DynamicResource Loc.Default}" Click="Reset" Margin="8,0,0,0"/>
+       <Button Name="Apply" Grid.Column="2" Style="{StaticResource soft}" Content="{DynamicResource Loc.Apply}" Click="Change" Margin="8,0,0,0"/>
       </Grid>
-      <TextBlock Text="에이전트 앱 연결" Style="{StaticResource heading}" Margin="0,24,0,0"/>
-      <TextBlock Style="{StaticResource about}" Text="설정을 복사해 MCP 서버 목록에 추가하세요."/>
+      <TextBlock Text="{DynamicResource Loc.ConnectAgent}" Style="{StaticResource heading}" Margin="0,24,0,0"/>
+      <TextBlock Style="{StaticResource about}" Text="{DynamicResource Loc.ConfigHint}"/>
       <Grid Margin="0,0,0,18">
        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition/></Grid.ColumnDefinitions>
-       <Button Click="CopyToml" Style="{StaticResource soft}" Padding="6,0" Content="Codex 설정 복사"/>
-       <Button Grid.Column="2" Click="CopyJson" Style="{StaticResource soft}" Padding="6,0" Content="JSON 복사"/>
+       <Button Click="CopyToml" Style="{StaticResource soft}" Padding="6,0" Content="{DynamicResource Loc.CopyCodex}"/>
+       <Button Grid.Column="2" Click="CopyJson" Style="{StaticResource soft}" Padding="6,0" Content="{DynamicResource Loc.CopyJson}"/>
       </Grid>
-      <Button Name="CheckButton" Click="Check" Style="{StaticResource row}" Content="연결 테스트" Tag="입력이나 캡처 없이 실제 해상도만 확인합니다"/>
-      <Button Click="Reports" Style="{StaticResource row}" Content="최근 보고서" Tag="마지막 작업의 결과를 엽니다"/>
+      <Button Name="CheckButton" Click="Check" Style="{StaticResource row}" Content="{DynamicResource Loc.Test}" Tag="{DynamicResource Loc.TestHint}"/>
+      <Button Click="Reports" Style="{StaticResource row}" Content="{DynamicResource Loc.Report}" Tag="{DynamicResource Loc.ReportHint}"/>
      </StackPanel>
     </ScrollViewer>
    </DockPanel>

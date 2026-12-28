@@ -29,6 +29,13 @@ try {
   await rpc('notifications/initialized',{},true);
   const list=await rpc('tools/list',{});
   console.log(list.tools.map(t=>t.name));
+  for (const name of ['session_status','session_start','session_resize','session_check','session_handoff','desktop_run']) {
+    assert(list.tools.some(t=>t.name===name),`Missing MCP tool: ${name}`);
+  }
+  if (process.argv[2] !== '--discovery-only') await interactive();
+} finally { clearTimeout(timeout);server.stdin.end(); }
+
+async function interactive(){
   const status=JSON.parse((await tool('session_start')).content[0].text);
   console.log(status);
   assert.equal(status.control,'agent');
@@ -61,4 +68,4 @@ try {
   assert.equal(png.readUInt32BE(16),width);assert.equal(png.readUInt32BE(20),height);
   console.log('PASS',mode,file,png.length,'bytes');
   }
-} finally { clearTimeout(timeout);server.stdin.end(); }
+}

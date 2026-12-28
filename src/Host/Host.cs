@@ -6,12 +6,11 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Forms.Integration;
 using System.Windows.Threading;
-using AxMSTSCLib;
 partial class Host : Window
 {
     [DllImport("wtsapi32.dll")] static extern bool WTSGetChildSessionId(out int id);
     [DllImport("wtsapi32.dll")] static extern bool WTSIsChildSessionsEnabled(out bool enabled);
-    readonly AxMsRdpClient10NotSafeForScripting rdp = new AxMsRdpClient10NotSafeForScripting();
+    readonly ChildRdp rdp = new();
     readonly TextBlock status = new TextBlock();
     readonly int parent = Process.GetCurrentProcess().SessionId;
     void Log(string message)
@@ -83,31 +82,33 @@ partial class Host : Window
             {
                 bool enabled;
                 if (!WTSIsChildSessionsEnabled(out enabled) || !enabled) throw new Exception("Run ChildSessions.ps1 first.");
-                object yes = true;
-                var ext = (MSTSCLib.IMsRdpExtendedSettings)rdp.GetOcx();
-                ext.set_Property("ConnectToChildSession", ref yes);
-                if (!true.Equals(ext.get_Property("ConnectToChildSession"))) throw new Exception("Child mode unavailable");
-                rdp.Server = "localhost"; rdp.AdvancedSettings7.EnableCredSspSupport = true; rdp.ColorDepth = 32; rdp.DesktopWidth = desktop.Width; rdp.DesktopHeight = desktop.Height;
-                rdp.AdvancedSettings2.PerformanceFlags = 0x180;
-                rdp.AdvancedSettings2.SmartSizing = true;
-                rdp.AdvancedSettings6.RedirectClipboard = false;
-                rdp.AdvancedSettings6.RedirectDrives = false;
-                rdp.OnConnected += delegate { Log("Connected"); };
-                rdp.OnLoginComplete += delegate { Log("Login complete"); };
-                rdp.OnDisconnected += (s, e) => { Log("Disconnected " + e.discReason + " / " + rdp.ExtendedDisconnectReason); if (IsLoaded) Dispatcher.BeginInvoke(new Action(delegate { stopping = true; Close(); })); };
-                rdp.OnFatalError += (s, e) => Log("Fatal " + e.errorCode);
+                rdp.Configure(desktop.Width,desktop.Height);
+                rdp.Connected += delegate { Log("Connected"); };
+                rdp.LoginComplete += delegate { Log("Login complete"); };
+                rdp.Disconnected += reason => { Log("Disconnected " + reason + " / " + rdp.DisconnectReason); if (IsLoaded) Dispatcher.BeginInvoke(new Action(delegate { stopping = true; Close(); })); };
+                rdp.FatalError += error => Log("Fatal " + error);
                 Log("Parent " + parent + " | Connecting to child...");
-                Log("size " + rdp.Width + "x" + rdp.Height + " server " + rdp.Server); Hide(); rdp.Connect();
+                Log("size " + rdp.Width + "x" + rdp.Height + " server localhost"); Hide(); rdp.Connect();
                 int last = -1;
                 string stop = "stop-" + Process.GetCurrentProcess().Id;
                 string preview = "preview-" + Process.GetCurrentProcess().Id;
                 if (File.Exists(stop)) File.Delete(stop);
                 if (File.Exists(preview)) File.Delete(preview);
                 var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+                int languageTicks=0;
                 timer.Tick += delegate
                 {
                     if (File.Exists(stop)) { timer.Stop(); File.Delete(stop); stopping = true; Close(); return; }
                     if (child != 0 && File.Exists(preview)) { File.Delete(preview); ShowDesktop(false); }
+                    if(++languageTicks>=6){
+                        languageTicks=0;
+                        if(Loc.Refresh()){
+                            Loc.Apply(this);
+                            PaintBar(manual!=null);
+                            ShowDriver(manual!=null);
+                            RefreshMenu();
+                        }
+                    }
                     try {PollDisplay(); PollControl();} catch(IOException) {}
                     int id;
                     if (WTSGetChildSessionId(out id) && id > 0 && id != parent && id != last)
@@ -125,7 +126,7 @@ partial class Host : Window
             resizing?.Dispose();
             tray.Dispose();
             if (manual != null) { manual.Dispose(); File.Delete(pause); }
-            if (rdp.Connected == 1) rdp.Disconnect();
+            if (rdp.IsConnected) rdp.Disconnect();
         };
     }
     [STAThread]

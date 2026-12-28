@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1491" height="1080" viewBox="0 0 497 360">
+ <defs>
+  <linearGradient id="sky" x2=".95" y2="1"><stop stop-color="#192f5a"/><stop offset=".5" stop-color="#10192d"/><stop offset="1" stop-color="#141728"/></linearGradient>
+  <radialGradient id="blue"><stop stop-color="#2457e6" stop-opacity=".53"/><stop offset="1" stop-color="#2457e6" stop-opacity="0"/></radialGradient>
+  <radialGradient id="amber"><stop stop-color="#ff9613" stop-opacity=".26"/><stop offset="1" stop-color="#e75935" stop-opacity="0"/></radialGradient>
+  <linearGradient id="wave" x1="0" y1="0" x2=".88" y2=".62"><stop stop-color="#588aff" stop-opacity=".24"/><stop offset=".7" stop-color="#4350d2" stop-opacity=".04"/><stop offset="1" stop-color="#fb9352" stop-opacity=".13"/></linearGradient>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H497V360H0Z"/>
+ <ellipse cx="28" cy="230" rx="254" ry="195" fill="url(#blue)"/>
+ <ellipse cx="472" cy="335" rx="230" ry="156" fill="url(#amber)"/>
+ <g fill="url(#wave)" stroke="#aecaff" stroke-width=".5" stroke-opacity=".12">
+  <path d="M-10 305C155 291 129 98 432 -28H-10Z"/>
+  <path d="M-10 377C271 335 313 245 511 38V380Z"/>
+  <path d="M100 381C290 321 381 324 514 150V380Z"/>
+ </g>
+</svg>

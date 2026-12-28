@@ -19,19 +19,20 @@ partial class Host
     void ShowDriver(bool user)
     {
         tray.Icon=user?manualIcon:agentIcon;
-        tray.Text=user?"Ego Desktop, 직접 제어 중":"Ego Desktop";
+        tray.Text=user?Loc.Text("ManualTray"):"Ego Desktop";
     }
+    Action RefreshMenu;
     ContextMenuStrip BuildMenu()
     {
         var look=new MenuLook();
         var menu=new ContextMenuStrip{Renderer=look,ShowImageMargin=false,BackColor=Ui.Gdi(Palette.Sheet)};
-        var preview=menu.Items.Add("미리보기",null,delegate {ShowDesktop(false);});
-        var control=menu.Items.Add("직접 제어",null,delegate {RequestControl();});
-        var giveBack=menu.Items.Add("에이전트에 반환",null,delegate {if(manual!=null) ReturnControl();});
+        var preview=menu.Items.Add("",null,delegate {ShowDesktop(false);});
+        var control=menu.Items.Add("",null,delegate {RequestControl();});
+        var giveBack=menu.Items.Add("",null,delegate {if(manual!=null) ReturnControl();});
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Ego Desktop 열기",null,delegate {OpenHome();});
+        var open=menu.Items.Add("",null,delegate {OpenHome();});
         menu.Items.Add(new ToolStripSeparator());
-        var close=menu.Items.Add("연결 종료",null,delegate {if(manual==null){stopping=true;Close();}});
+        var close=menu.Items.Add("",null,delegate {if(manual==null){stopping=true;Close();}});
         Font normal=null,bold=null;
         double sized=0;
         void Prepare()
@@ -58,6 +59,14 @@ partial class Host
             }
             foreach(ToolStripItem item in menu.Items) item.Font=item==(manual!=null?giveBack:preview)?bold:normal;
         }
+        RefreshMenu=()=>{
+            preview.Text=Loc.Text("Preview");
+            control.Text=Loc.Text("TakeOver");
+            giveBack.Text=Loc.Text("Return");
+            open.Text=Loc.Text("Open");
+            close.Text=Loc.Text("Disconnect");
+        };
+        RefreshMenu();
         Prepare();
         menu.Opening+=delegate {Prepare();};
         // Windows 11 rounds the corners and draws the edge itself.

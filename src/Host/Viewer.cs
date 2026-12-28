@@ -40,9 +40,9 @@ partial class Host
         status.FontSize=16;status.FontWeight=FontWeights.Bold;
         explain.FontSize=14;explain.Margin=new Thickness(14,0,16,0);
         metrics.FontSize=13;metrics.Margin=new Thickness(0,0,10,0);
-        settings.Content="설정";settings.ToolTip="해상도와 연결 설정을 엽니다.";
+        Loc.Apply(this);
         settings.Click+=delegate {OpenHome();};
-        zoom.Content="원본 100%";zoom.ToolTip="미리보기 배율만 바꿉니다. 실제 해상도는 그대로입니다.";
+
         // The horizontal panel leaves the explanation its natural width, so it can be hidden as soon as it would be cut.
         var room=new StackPanel{Orientation=Orientation.Horizontal,Children={explain}};
         var strip=new Grid{Height=BarHeight,Margin=new Thickness(20,0,14,0)};
@@ -60,10 +60,12 @@ partial class Host
     // The whole bar shows who is driving.
     void PaintBar(bool driving)
     {
-        status.Text=driving?"직접 제어":"미리보기";
-        explain.Text=driving?"에이전트가 멈춰 있습니다":"보기만 가능합니다";
-        back.Content=driving?"에이전트에 반환":"직접 제어";
-        back.ToolTip=driving?"이 창을 숨기고 에이전트가 다시 사용할 수 있게 합니다.":"에이전트를 멈추고 이 화면을 직접 조작합니다.";
+        settings.Content=Loc.Text("Settings");settings.ToolTip=Loc.Text("SettingsHint");
+        zoom.Content=native?Loc.Text("Fit"):Loc.Text("Native");zoom.ToolTip=Loc.Text("ZoomHint");
+        status.Text=driving?Loc.Text("TakeOver"):Loc.Text("Preview");
+        explain.Text=driving?Loc.Text("Paused"):Loc.Text("ReadOnly");
+        back.Content=driving?Loc.Text("Return"):Loc.Text("TakeOver");
+        back.ToolTip=driving?Loc.Text("ReturnHint"):Loc.Text("TakeHint");
         var ground=driving?Palette.You:Palette.Ink;
         var front=driving?Palette.Ink:Palette.White;
         bar.Background=ground;
@@ -94,8 +96,8 @@ partial class Host
             surface.AutoScrollPosition=System.Drawing.Point.Empty;
             rdp.Dock=native?System.Windows.Forms.DockStyle.None:System.Windows.Forms.DockStyle.Fill;
             if(native) rdp.Size=new System.Drawing.Size(desktop.Width,desktop.Height);
-            rdp.AdvancedSettings2.SmartSizing=!native;
-            zoom.Content=native?"창에 맞춤":"원본 100%";
+            rdp.SetSmartSizing(!native);
+            zoom.Content=native?Loc.Text("Fit"):Loc.Text("Native");
             FitWindow(true);
             LayoutDesktop();
         };
@@ -106,9 +108,9 @@ partial class Host
         panel.Children.Add(stage);
         stage.SizeChanged+=delegate {LayoutDesktop();};
         DpiChanged+=delegate {Dispatcher.InvokeAsync(LayoutDesktop,DispatcherPriority.Loaded);};
-        rdp.OnRemoteDesktopSizeChange+=(s,e)=>{
-            if(e.width>0 && e.height>0) {
-                desktop=new(e.width,e.height);
+        rdp.DesktopResized+=(width,height)=>{
+            if(width>0 && height>0) {
+                desktop=new(width,height);
                 if(native) rdp.Size=new System.Drawing.Size(desktop.Width,desktop.Height);
                 Log("Display "+desktop);
                 FitWindow();
@@ -118,7 +120,7 @@ partial class Host
     }
     void PollDisplay()
     {
-        if(child<=0 || rdp.Connected!=1) return;
+        if(child<=0 || !rdp.IsConnected) return;
         string state="display-"+Environment.ProcessId;
         if(!File.Exists(state) || File.ReadAllText(state)!=desktop.ToString()) desktop.Save(state);
         if (resizing!=null)
@@ -142,7 +144,7 @@ partial class Host
             if(requested==desktop) return;
             uint w=(uint)requested.Width,h=(uint)requested.Height;
             Log("Request display "+requested);
-            rdp.UpdateSessionDisplaySettings(w,h,w*254/960,h*254/960,0,100,100);
+            rdp.ResizeDesktop(w,h);
         } catch(Exception ex) {
             Log("Resize failed "+ex.Message);
             resizing?.Dispose(); resizing=null;
