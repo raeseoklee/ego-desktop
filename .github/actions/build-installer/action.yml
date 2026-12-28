@@ -1,0 +1,27 @@
+name: Build and verify Ego Desktop
+description: Package the Windows installer and test both supported languages without a child session.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        dotnet-version: '10.0.405'
+    - name: Select the reviewed runtime and validate the release tag
+      shell: pwsh
+      run: |
+        $version=([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+        if($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version"){throw "Expected v$version"}
+        '{"sdk":{"version":"10.0.405","rollForward":"disable"}}' | Set-Content global.json
+        dotnet --version
+    - name: Build Windows x64 setup
+      shell: pwsh
+      run: |
+        $zip=Join-Path $env:RUNNER_TEMP 'inno.zip'
+        $dir=Join-Path $env:RUNNER_TEMP 'inno'
+        Invoke-WebRequest https://api.nuget.org/v3-flatcontainer/tools.innosetup/6.7.3/tools.innosetup.6.7.3.nupkg -OutFile $zip
+        if((Get-FileHash $zip).Hash -ne 'F780898E402FF80612CC8D9FCB8C6E02932BD1CB4C900FFDAA31F9341CFB49F4'){throw 'Unexpected Inno Setup package'}
+        Expand-Archive $zip $dir
+        ./installer/Build.ps1 -Compiler "$dir/tools/ISCC.exe"
+    - name: Verify checksums, translations, setup and MCP discovery
+      shell: pwsh
+      run: ./tests/Package.ps1
