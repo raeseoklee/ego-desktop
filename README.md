@@ -61,3 +61,19 @@ Host manages the hidden RDP view and user handoff. Worker executes actions, Prob
 ## License
 
 No license has been selected. Review redistribution rights and dependency licenses before publishing a release.
+
+## CS evidence
+
+Choose **Live preview** from the host tray menu or run `.\Run.ps1 -Preview` to view the child desktop with input disabled. Use **Take over** for manual input. The preview is opt-in.
+
+Add `{"op":"record"}` after focusing the target and `{"op":"stop_record"}` before closing or switching apps. Recording samples the primary desktop at action boundaries and during waits, at most four frames per second and 240 frames per batch. A long blocking action can leave gaps. This is a silent sequence of JPEG frames with timed playback and seeking in **report.html**. No codec or web server is required. Keep the report beside its frames.
+
+Each completed worker batch writes an outcome, elapsed times, attempted actions and failure details to its run directory. A timeout or process crash may leave only partial logs. The report omits typed text and launch arguments. Images and UIA logs are sensitive. Review evidence before sharing.
+
+## Guest backends
+
+The [guest guide](backends/README.md) covers one-shot Sandbox and Hyper-V runs. Guest execution is explicitly launched from PowerShell. MCP controls the local child session and does not accept VM credentials.
+
+## Development
+
+Use `.\build.ps1 -Target Worker` or `.\build.ps1 -Target Mcp` for incremental development. Disconnect the host before replacing its files. A local SDK in .dotnet is supported. Build output under bin is generated and excluded from version control. A clean build needs network access for NuGet packages.

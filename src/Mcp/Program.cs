@@ -78,7 +78,7 @@ public sealed class DesktopTools
         return Status();
     }
 
-    [McpServerTool(Name = "desktop_run"), Description("Run ordered child-only actions. Begin with launch(path, args) or attach(pid). Then maximize, snapshot (UIA), click(x,y), type(text), press(key e.g. ControlKey+S), wait(ms) or capture (PNG). Use trusted programs only. Captures include the whole child screen.")]
+    [McpServerTool(Name = "desktop_run"), Description("Run ordered child-only actions. Begin with launch(path, args) or attach(pid). Then maximize, snapshot (UIA), click(x,y), type(text), press(key e.g. ControlKey+S), wait(ms), record (start a local recording while focused), stop_record or capture (PNG). Use trusted programs only. Captures include the whole child screen.")]
     public static async Task<CallToolResult> Run(Step[] steps, CancellationToken cancellationToken)
     {
         if (steps.Length is < 1 or > 64 || steps[0].op is not ("launch" or "attach"))

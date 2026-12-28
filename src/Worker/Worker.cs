@@ -40,11 +40,12 @@ class Worker
     static int session, seq;
     static Process app;
     static Lease lease;
+    static Evidence evidence;
     static void Log(string line) { File.AppendAllText(Path.Combine(dir, "events.log"), DateTime.Now.ToString("HH:mm:ss.fff") + " " + line + Environment.NewLine); }
     static void Pause(int ms)
     {
         if (ms < 0 || ms > 30000) throw new ArgumentException("Bad delay");
-        for (int i = 0; i < ms; i += 50) { lease.Check(); Thread.Sleep(Math.Min(50, ms - i)); }
+        for (int i = 0; i < ms; i += 50) { lease.Check(); evidence.Sample(() => Window(true)); Thread.Sleep(Math.Min(50, ms - i)); }
     }
     static IntPtr Window(bool active)
     {
@@ -54,7 +55,10 @@ class Worker
         IntPtr h = app.MainWindowHandle;
         int pid;
         if (h == IntPtr.Zero || GetWindowThreadProcessId(h, out pid) == 0 || pid != app.Id) throw new Exception("Target window unavailable");
-        if (active && GetForegroundWindow() != h) throw new Exception("Lost foreground");
+        var foreground = GetForegroundWindow();
+        if (foreground != IntPtr.Zero && GetWindowThreadProcessId(foreground, out int owner) != 0 && owner == app.Id)
+            return foreground;
+        if (active) throw new Exception("Lost foreground");
         return h;
     }
     static void Send(params Input[] items)
@@ -80,13 +84,21 @@ class Worker
         lease.Check();
         switch (s.op)
         {
+            case "start":
             case "launch":
                 if (!Path.IsPathRooted(s.path) || !File.Exists(s.path)) throw new Exception("Use an absolute executable path");
                 app = Process.Start(new ProcessStartInfo(s.path, s.args ?? "") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(s.path) });
                 Log("launched pid=" + app.Id);
+                if (s.op == "start") break;
                 for (int i = 0; i < 100; i++) { app.Refresh(); if (app.HasExited || app.MainWindowHandle != IntPtr.Zero) break; Pause(100); }
                 Window(false); break;
-            case "attach": app = Process.GetProcessById(s.pid); Window(false); Log("attached pid=" + s.pid); break;
+            case "attach":
+                app = Process.GetProcessById(s.pid);
+                Window(false);
+                if (!string.IsNullOrEmpty(s.path) && !string.Equals(app.MainModule.FileName,s.path,StringComparison.OrdinalIgnoreCase))
+                    throw new Exception("Unexpected executable");
+                Log("attached pid=" + s.pid);
+                break;
             case "maximize":
                 var target = Window(false);
                 ShowWindowAsync(target, 3);
@@ -94,13 +106,17 @@ class Worker
                 // Bring the requested window above other non-topmost apps in the child only.
                 if (!SetWindowPos(target, IntPtr.Zero, 0, 0, 0, 0, 3)) throw new Exception("Cannot raise target");
                 break;
+            case "record": Window(true); evidence.Record(true); break;
+            case "stop_record": evidence.Record(false); break;
             case "wait": Pause(s.ms); break;
             case "click":
                 var p = new Point(s.x, s.y);
                 var h = Window(false);
                 int covering;
                 GetWindowThreadProcessId(WindowFromPoint(p), out covering);
-                if (covering != app.Id) Log("Covering process " + covering + " " + Process.GetProcessById(covering).ProcessName);
+                if (covering != app.Id) throw new Exception("Click blocked by another process");
+                var hit = GetAncestor(WindowFromPoint(p), 2);
+                if (hit != IntPtr.Zero && GetWindowThreadProcessId(hit, out int owner) != 0 && owner == app.Id) h = hit;
                 if (GetAncestor(WindowFromPoint(p), 2) != h || !SetCursorPos(p.X, p.Y) || Cursor.Position != p || GetAncestor(WindowFromPoint(p), 2) != h) throw new Exception("Pointer outside target, expected " + h + " found " + GetAncestor(WindowFromPoint(p), 2) + " cursor " + Cursor.Position);
                 Send(new Input { mouseFlags = 2 }, new Input { mouseFlags = 4 }); break;
             case "type":
@@ -141,6 +157,8 @@ class Worker
         session = Process.GetCurrentProcess().SessionId;
         if (args.Length != 3 || session <= 0 || session != int.Parse(args[0]) || session == int.Parse(args[1])) return;
         dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Guid.Parse(args[2]).ToString());
+        evidence = new Evidence(dir, session);
+        string error = null;
         string result = "failed";
         try
         {
@@ -149,11 +167,13 @@ class Worker
             using (lease = new Lease(session))
             {
                 var steps = JsonSerializer.Deserialize<Step[]>(File.ReadAllText(Path.Combine(dir, "steps.json")), new JsonSerializerOptions { IncludeFields = true });
-                foreach (var s in steps) Execute(s);
+                foreach (var s in steps) { evidence.Begin(s); Execute(s); }
             }
             result = "ok";
         }
-        catch (Exception e) { Log("STOP " + e.Message); }
+        catch (Exception e) { error = e.Message; Log("STOP " + error); }
+        try { evidence.Finish(error); Log(Path.Combine(dir, "report.html")); }
+        catch (Exception e) { Log("Report failed " + e.Message); result="failed"; }
         File.WriteAllText(Path.Combine(dir, "result"), result);
         File.Move(Path.Combine(dir, "result"), Path.Combine(dir, "done"));
     }

@@ -24,6 +24,18 @@ class Host : Window
     Lease manual;
     string pause;
     readonly System.Windows.Forms.NotifyIcon tray = new System.Windows.Forms.NotifyIcon();
+    readonly Button back = new Button { Margin = new Thickness(6), Padding = new Thickness(12, 4, 12, 4) };
+    void ShowDesktop(bool interactive)
+    {
+        if (child == 0 || (manual != null && !interactive)) return;
+        rdp.Enabled = interactive;
+        back.Content = interactive ? "Return to agent" : "Take over";
+        Log(interactive ? "Manual control | Agent paused" : "Live preview | Read only");
+        WindowStyle = WindowStyle.SingleBorderWindow;
+        Opacity = 1; ShowInTaskbar = true; ShowActivated = true;
+        WindowState = WindowState.Normal; Show(); Activate();
+        if(interactive) rdp.Focus();
+    }
     void RequestControl()
     {
         if (child == 0) return;
@@ -47,10 +59,7 @@ class Host : Window
         if (manual != null || !File.Exists(pause)) return;
         try { manual = new Lease(child, true); } catch (IOException) { return; }
         tray.Text = "ego-desktop | Manual";
-        Log("Manual control | Agent paused");
-        WindowStyle = WindowStyle.SingleBorderWindow;
-        Opacity = 1; ShowInTaskbar = true; ShowActivated = true;
-        WindowState = WindowState.Normal; Show(); Activate(); rdp.Focus();
+        ShowDesktop(true);
     }
 
     Host()
@@ -58,14 +67,15 @@ class Host : Window
         Title = "ego-desktop  /  Child Session";
         Width = 990; Height = 680; ShowActivated = false; ShowInTaskbar = false; WindowStyle = WindowStyle.None; WindowStartupLocation = WindowStartupLocation.CenterScreen; Opacity = 0;
         var panel = new DockPanel();
-        var back = new Button { Content = "Return to agent", Margin = new Thickness(6), Padding = new Thickness(12, 4, 12, 4) };
-        back.Click += delegate { ReturnControl(); };
+
+        back.Click += delegate { if (manual == null) RequestControl(); else ReturnControl(); };
         var bar = new DockPanel();
         DockPanel.SetDock(back, Dock.Right); bar.Children.Add(back);
         DockPanel.SetDock(bar, Dock.Top); panel.Children.Add(bar);
         tray.Icon = System.Drawing.SystemIcons.Application;
         tray.Text = "ego-desktop | Agent";
         var menu = new System.Windows.Forms.ContextMenuStrip();
+        menu.Items.Add("Live preview", null, delegate { ShowDesktop(false); });
         menu.Items.Add("Take over", null, delegate { RequestControl(); });
         menu.Items.Add("Return to agent", null, delegate { if (manual != null) ReturnControl(); });
         tray.ContextMenuStrip = menu;
@@ -97,11 +107,14 @@ class Host : Window
                 Log("size " + rdp.Width + "x" + rdp.Height + " server " + rdp.Server); Hide(); rdp.Connect();
                 int last = -1;
                 string stop = "stop-" + Process.GetCurrentProcess().Id;
+                string preview = "preview-" + Process.GetCurrentProcess().Id;
                 if (File.Exists(stop)) File.Delete(stop);
+                if (File.Exists(preview)) File.Delete(preview);
                 var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
                 timer.Tick += delegate
                 {
                     if (File.Exists(stop)) { timer.Stop(); File.Delete(stop); stopping = true; Close(); return; }
+                    if (child != 0 && File.Exists(preview)) { File.Delete(preview); ShowDesktop(false); }
                     PollControl();
                     int id;
                     if (WTSGetChildSessionId(out id) && id > 0 && id != parent && id != last)
@@ -111,11 +124,11 @@ class Host : Window
                 };
                 timer.Start();
             }
-            catch (Exception ex) { Log(ex.ToString()); Close(); }
+            catch (Exception ex) { Log(ex.ToString()); stopping=true; Close(); }
         };
         Closing += (s, e) =>
         {
-            if (manual != null && !stopping) { e.Cancel = true; Dispatcher.BeginInvoke(new Action(ReturnControl)); return; }
+            if (IsVisible && initialized && !stopping) { e.Cancel = true; Dispatcher.BeginInvoke(new Action(ReturnControl)); return; }
             tray.Dispose();
             if (manual != null) { manual.Dispose(); File.Delete(pause); }
             if (rdp.Connected == 1) rdp.Disconnect();

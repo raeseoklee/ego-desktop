@@ -39,11 +39,13 @@ try {
   const result=await tool('desktop_run',{steps:[
     {op:'launch',path:join(process.env.ProgramFiles,'Windows NT','Accessories','wordpad.exe'),args:'"'+file+'"'},
     {op:'maximize'},{op:'wait',ms:600},{op:'snapshot'},
-    {op:'click',x:320,y:260},{op:'type',text},{op:'press',key:'ControlKey+S'},
-    {op:'wait',ms:500},{op:'capture'},{op:'press',key:'Menu+F4'}
+    {op:'click',x:320,y:260},{op:'record'},{op:'type',text},{op:'press',key:'ControlKey+S'},
+    {op:'wait',ms:500},{op:'capture'},{op:'stop_record'},{op:'press',key:'Menu+F4'}
   ]});
   assert.match(result.content[0].text,/ControlType.Document/);
   assert(readFileSync(file,'latin1').includes(text));
+  const report=result.content[0].text.split(/\r?\n/).find(line=>line.endsWith('report.html')).slice(13);
+  assert.match(readFileSync(report,'utf8'),/[1-9]\d* frames/);
   const image=result.content.find(b=>b.type==='image');
   assert.equal(image.mimeType,'image/png');
   const png=Buffer.from(image.data,'base64');

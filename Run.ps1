@@ -1,4 +1,4 @@
-param([switch]$ConnectOnly,[switch]$Stop,[switch]$WaitForInput)
+param([switch]$Preview,[switch]$ConnectOnly,[switch]$Stop,[switch]$WaitForInput)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $parent=(Get-Process -Id $PID).SessionId
@@ -33,6 +33,10 @@ if (!$hostProcess) {
 for ($i=0;$i -lt 120;$i++){
     if ($hostProcess.HasExited) {Get-Content bin\host.log -Tail 4; throw 'Connection ended'}
     if ([Ego.Connection]::WTSGetChildSessionId([ref]$child) -and $child -gt 0 -and $child -ne $parent -and [Ego.Connection]::State($child) -eq 0 -and (Get-Process explorer | Where-Object SessionId -eq $child)) {
+        if ($Preview) {
+            New-Item -Path "bin\preview-$($hostProcess.Id)" -ItemType File -Force | Out-Null
+            return
+        }
         if ($ConnectOnly) {return}
         Start-Sleep 3
         & .\Test-Child.ps1 -WaitForInput:$WaitForInput
