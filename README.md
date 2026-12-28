@@ -117,4 +117,4 @@ Use `.\build.ps1 -Target Worker` or `.\build.ps1 -Target Mcp` for incremental de
 .\tests\Package.ps1
 ```
 
-After main passes, push a tag matching the version in Directory.Build.props, such as `v0.2.1`. The workflow attaches the verified installer and its SHA-256 file to a draft release. Review the draft and test the installer on an interactive Windows desktop before publishing.
+Run the interactive tests before tagging. After main passes, push a new stable tag like `v0.2.2` at the tip of main matching the version in Directory.Build.props. The workflow validates the installer, attests its SHA-256 digest and **publishes the release automatically**. Ordinary builds do not upload installers. See [verification and dependency updates](SECURITY.md#release-verification).

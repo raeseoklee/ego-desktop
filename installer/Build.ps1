@@ -8,14 +8,16 @@ try {
         $Compiler=@("$root\artifacts\inno\tools\ISCC.exe","${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe","$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object {Test-Path $_} | Select-Object -First 1
     }
     if(!$Compiler){throw 'Install Inno Setup 6 or supply -Compiler with the path to ISCC.exe'}
+    $restore=@('-p:RestoreSources=https://api.nuget.org/v3/index.json','-p:NuGetAuditMode=all',
+        '-p:WarningsAsErrors=NU1900%3BNU1903%3BNU1904%3BNU1905')
     $stage=New-Item -ItemType Directory -Path "$root\artifacts\stage-$([guid]::NewGuid())" -Force
     foreach($component in 'Worker','Host'){
-        & $dotnet publish "src\$component" -c Release -r win-x64 --self-contained true -p:AppHostRelativeDotNet= -p:AppHostDotNetSearch= -p:DebugType=None -p:PublishDir="$stage" -v:q
+        & $dotnet publish "src\$component" @restore -c Release -r win-x64 --self-contained true -p:AppHostRelativeDotNet= -p:AppHostDotNetSearch= -p:DebugType=None -p:PublishDir="$stage" -v:q
         if($LASTEXITCODE){throw "$component publish failed"}
     }
     # Isolate the MCP SDK dependencies from the Windows Desktop runtime.
     $mcp=New-Item -ItemType Directory -Path "$root\artifacts\mcp-$([guid]::NewGuid())"
-    & $dotnet publish src\Mcp -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:AppHostRelativeDotNet= -p:AppHostDotNetSearch= -p:DebugType=None -p:PublishDir="$mcp" -v:q
+    & $dotnet publish src\Mcp @restore -p:NuGetLockFilePath="$PSScriptRoot\mcp.lock.json" -p:RestoreLockedMode=true -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:AppHostRelativeDotNet= -p:AppHostDotNetSearch= -p:DebugType=None -p:PublishDir="$mcp" -v:q
     if($LASTEXITCODE){throw "MCP publish failed"}
     Copy-Item "$mcp\EgoDesktop.Mcp.exe" $stage
     foreach($file in 'EgoDesktop.exe','EgoDesktop.Mcp.exe','Worker.exe','coreclr.dll'){

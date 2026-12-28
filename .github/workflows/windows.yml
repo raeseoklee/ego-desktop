@@ -5,7 +5,7 @@ on:
     branches: [main]
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
 
 permissions:
@@ -13,38 +13,90 @@ permissions:
 
 jobs:
   build:
-    if: github.event_name != 'push' || github.ref_type != 'tag'
+    if: github.ref_type != 'tag' || (github.event_name == 'push' && github.event.created && !github.event.deleted)
     runs-on: windows-2025
     timeout-minutes: 20
+    outputs:
+      artifact-id: ${{ steps.bundle.outputs.artifact-id }}
+      checksum: ${{ steps.hash.outputs.checksum }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/build-installer
-
-  draft:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
-    permissions:
-      contents: write
-    runs-on: windows-2025
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/build-installer
-      - name: Attach verified files directly to the draft release
+      - name: Require a stable version tag at the tip of main
+        if: github.ref_type == 'tag'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag=$env:GITHUB_REF_NAME
-          $repo=$env:GITHUB_REPOSITORY
-          $version=$tag.Substring(1)
-          $file="artifacts/EgoDesktop-$version-win-x64.exe"
-          $notes=@"
-          Download the Windows x64 installer and verify it against the SHA-256 file. The installer is unsigned. It includes the .NET runtime and MCP server. Child sessions share your Windows account. Use trusted clients only.
+          $main=gh api "repos/$env:GITHUB_REPOSITORY/branches/main" --jq .commit.sha
+          if($env:GITHUB_REF_NAME -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$' -or $env:GITHUB_SHA -ne $main){throw 'Unexpected tag or source commit'}
+      - uses: ./.github/actions/build-installer
+      - name: Record tested installer digest
+        id: hash
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $name="EgoDesktop-$($env:GITHUB_REF_NAME.Substring(1))-win-x64.exe"
+          $hash=(Get-FileHash "artifacts/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "checksum=$hash" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: bundle
+        if: github.ref_type == 'tag'
+        with:
+          name: windows-x64
+          path: artifacts/EgoDesktop-*-win-x64.exe
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
 
-          [English](https://github.com/$repo/blob/$tag/README.md) · [한국어](https://github.com/$repo/blob/$tag/README.ko.md)
-          "@
-          gh release create $tag $file "$file.sha256" --repo $repo --verify-tag --draft --title "Ego Desktop $version · Windows x64" --notes $notes
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      # This job never checks out the repository or executes downloaded files.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Verify the exact installer tested on Windows
+        id: verify
+        env:
+          EXPECTED: ${{ needs.build.outputs.checksum }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          file="EgoDesktop-${GITHUB_REF_NAME#v}-win-x64.exe"
+          [[ -f "$file" && ! -L "$file" && ! -e "$file.sha256" && ! -L "$file.sha256" ]]
+          printf '%s  %s\n' "$EXPECTED" "$file" > "$file.sha256"
+          sha256sum --check --strict "$file.sha256"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+      - name: Attest installer provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ steps.verify.outputs.file }}
+          create-storage-record: false
+      - name: Publish the verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: ${{ steps.verify.outputs.file }}
+        run: |
+          set -euo pipefail
+          for ref in main "$GITHUB_REF_NAME"; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$ref" --jq .sha)" = "$GITHUB_SHA"
+          done
+          sha256sum --check --strict "$FILE.sha256"
+          gh release create "$GITHUB_REF_NAME" "$FILE" "$FILE.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "Ego Desktop ${GITHUB_REF_NAME#v} · Windows x64" \
+            --notes "Windows x64 setup includes the .NET runtime and MCP server. Verify the installer using the [provenance instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/SECURITY.md). The EXE has no Windows Authenticode signature. Child sessions share your Windows account. Only connect trusted clients.
+
+          [English](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md) · [한국어](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.ko.md)"
