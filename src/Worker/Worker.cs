@@ -36,7 +36,9 @@ class Worker
         [FieldOffset(20)] public int mouseFlags;
     }
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int height, uint flags);
-    [DllImport("user32.dll", EntryPoint="GetWindowLongW")] static extern int GetWindowLong(IntPtr h, int index);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(IntPtr h, int index);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Bounds rect);
+    [StructLayout(LayoutKind.Sequential)] struct Bounds { public int Left, Top, Right, Bottom; }
     static string dir;
     static int session, seq;
     static Process app;
@@ -85,6 +87,10 @@ class Worker
         lease.Check();
         switch (s.op)
         {
+            case "measure":
+                var pixels = Screen.PrimaryScreen.Bounds;
+                Log($"pixels={pixels.Width}x{pixels.Height};");
+                break;
             case "start":
             case "launch":
                 if (!Path.IsPathRooted(s.path) || !File.Exists(s.path)) throw new Exception("Use an absolute executable path");
@@ -96,14 +102,15 @@ class Worker
             case "attach":
                 app = Process.GetProcessById(s.pid);
                 Window(false);
-                if (!string.IsNullOrEmpty(s.path) && !string.Equals(app.MainModule.FileName,s.path,StringComparison.OrdinalIgnoreCase))
+                if (!string.IsNullOrEmpty(s.path) && !string.Equals(app.MainModule.FileName, s.path, StringComparison.OrdinalIgnoreCase))
                     throw new Exception("Unexpected executable");
                 Log("attached pid=" + s.pid);
                 break;
             case "minimize": ShowWindowAsync(Window(false), 6); break;
+            case "restore":
             case "maximize":
                 var target = Window(false);
-                ShowWindowAsync(target, 3);
+                ShowWindowAsync(target, s.op == "maximize" ? 3 : 9);
                 Pause(300);
                 // Bring the requested window above other non-topmost apps in the child only.
                 if ((GetWindowLong(target, -20) & 8) == 0)
@@ -121,7 +128,7 @@ class Worker
                 var h = Window(false);
                 int covering;
                 GetWindowThreadProcessId(WindowFromPoint(p), out covering);
-                if (covering != app.Id) throw new Exception("Click blocked by PID "+covering);
+                if (covering != app.Id) throw new Exception("Click blocked by PID " + covering);
                 var hit = GetAncestor(WindowFromPoint(p), 2);
                 if (hit != IntPtr.Zero && GetWindowThreadProcessId(hit, out int owner) != 0 && owner == app.Id) h = hit;
                 if (GetAncestor(WindowFromPoint(p), 2) != h || !SetCursorPos(p.X, p.Y) || Cursor.Position != p || GetAncestor(WindowFromPoint(p), 2) != h) throw new Exception("Pointer outside target, expected " + h + " found " + GetAncestor(WindowFromPoint(p), 2) + " cursor " + Cursor.Position);
@@ -144,9 +151,15 @@ class Worker
                         Log(a.ControlType.ProgrammaticName + " " + a.AutomationId + " " + a.Name + " " + a.BoundingRectangle);
                 }
                 break;
+            case "capture_window":
             case "capture":
                 Window(true);
                 Rectangle bounds = Screen.PrimaryScreen.Bounds;
+                if (s.op == "capture_window")
+                {
+                    if (!GetWindowRect(Window(true), out var r)) throw new Exception("Cannot measure target");
+                    bounds = Rectangle.Intersect(bounds, Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom));
+                }
                 string file = Path.Combine(dir, "screen-" + (++seq) + ".png");
                 using (var b = new Bitmap(bounds.Width, bounds.Height))
                 {
@@ -180,7 +193,7 @@ class Worker
         }
         catch (Exception e) { error = e.Message; Log("STOP " + error); }
         try { evidence.Finish(error); Log(Path.Combine(dir, "report.html")); }
-        catch (Exception e) { Log("Report failed " + e.Message); result="failed"; }
+        catch (Exception e) { Log("Report failed " + e.Message); result = "failed"; }
         File.WriteAllText(Path.Combine(dir, "result"), result);
         File.Move(Path.Combine(dir, "result"), Path.Combine(dir, "done"));
     }

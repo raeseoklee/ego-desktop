@@ -7,7 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Forms.Integration;
 using System.Windows.Threading;
 using AxMSTSCLib;
-class Host : Window
+partial class Host : Window
 {
     [DllImport("wtsapi32.dll")] static extern bool WTSGetChildSessionId(out int id);
     [DllImport("wtsapi32.dll")] static extern bool WTSIsChildSessionsEnabled(out bool enabled);
@@ -16,7 +16,7 @@ class Host : Window
     readonly int parent = Process.GetCurrentProcess().SessionId;
     void Log(string message)
     {
-        status.Text = message;
+
         File.AppendAllText("host.log", DateTime.Now.ToString("s") + " " + message + Environment.NewLine);
     }
     bool initialized, stopping;
@@ -29,11 +29,15 @@ class Host : Window
     {
         if (child == 0 || (manual != null && !interactive)) return;
         rdp.Enabled = interactive;
-        back.Content = interactive ? "Return to agent" : "Take over";
+        back.Content = interactive ? "에이전트에 반환" : "직접 제어";
+        status.Text=interactive?"●   직접 제어":"●   미리보기";
+        status.Foreground=interactive?Brush("#FDDC96"):Brush("#5DE9C4");
+        LayoutDesktop();
         Log(interactive ? "Manual control | Agent paused" : "Live preview | Read only");
         WindowStyle = WindowStyle.SingleBorderWindow;
         Opacity = 1; ShowInTaskbar = true; ShowActivated = true;
-        WindowState = WindowState.Normal; Show(); Activate();
+        if (!IsVisible || WindowState==WindowState.Minimized) WindowState=WindowState.Normal;
+        Show(); Activate();
         if(interactive) rdp.Focus();
     }
     void RequestControl()
@@ -64,25 +68,23 @@ class Host : Window
 
     Host()
     {
-        Title = "ego-desktop  /  Child Session";
+        Title = "Ego Desktop";
         Width = 990; Height = 680; ShowActivated = false; ShowInTaskbar = false; WindowStyle = WindowStyle.None; WindowStartupLocation = WindowStartupLocation.CenterScreen; Opacity = 0;
         var panel = new DockPanel();
+        BuildViewer(panel);
+        tray.Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath);
+        Content=panel;
 
         back.Click += delegate { if (manual == null) RequestControl(); else ReturnControl(); };
-        var bar = new DockPanel();
-        DockPanel.SetDock(back, Dock.Right); bar.Children.Add(back);
-        DockPanel.SetDock(bar, Dock.Top); panel.Children.Add(bar);
-        tray.Icon = System.Drawing.SystemIcons.Application;
         tray.Text = "ego-desktop | Agent";
         var menu = new System.Windows.Forms.ContextMenuStrip();
-        menu.Items.Add("Live preview", null, delegate { ShowDesktop(false); });
-        menu.Items.Add("Take over", null, delegate { RequestControl(); });
-        menu.Items.Add("Return to agent", null, delegate { if (manual != null) ReturnControl(); });
+        menu.Items.Add("Ego Desktop 열기",null,delegate {OpenHome();});
+        menu.Items.Add("미리보기", null, delegate { ShowDesktop(false); });
+        menu.Items.Add("직접 제어", null, delegate { RequestControl(); });
+        menu.Items.Add("에이전트에 반환", null, delegate { if (manual != null) ReturnControl(); });
+        menu.Items.Add("연결 종료",null,delegate {if(manual==null){stopping=true;Close();}});
         tray.ContextMenuStrip = menu;
-        tray.DoubleClick += delegate { RequestControl(); };
-        DockPanel.SetDock(status, Dock.Top); bar.Children.Add(status);
-        var view = new WindowsFormsHost { Child = rdp };
-        panel.Children.Add(view); Content = panel;
+        tray.DoubleClick += delegate { ShowDesktop(false); };
         ContentRendered += delegate
         {
             if (initialized) return;
@@ -95,7 +97,8 @@ class Host : Window
                 var ext = (MSTSCLib.IMsRdpExtendedSettings)rdp.GetOcx();
                 ext.set_Property("ConnectToChildSession", ref yes);
                 if (!true.Equals(ext.get_Property("ConnectToChildSession"))) throw new Exception("Child mode unavailable");
-                rdp.Server = "localhost"; rdp.AdvancedSettings7.EnableCredSspSupport = true; rdp.ColorDepth = 32; rdp.DesktopWidth = 1024; rdp.DesktopHeight = 768;
+                rdp.Server = "localhost"; rdp.AdvancedSettings7.EnableCredSspSupport = true; rdp.ColorDepth = 32; rdp.DesktopWidth = desktop.Width; rdp.DesktopHeight = desktop.Height;
+                rdp.AdvancedSettings2.PerformanceFlags = 0x180;
                 rdp.AdvancedSettings2.SmartSizing = true;
                 rdp.AdvancedSettings6.RedirectClipboard = false;
                 rdp.AdvancedSettings6.RedirectDrives = false;
@@ -115,7 +118,7 @@ class Host : Window
                 {
                     if (File.Exists(stop)) { timer.Stop(); File.Delete(stop); stopping = true; Close(); return; }
                     if (child != 0 && File.Exists(preview)) { File.Delete(preview); ShowDesktop(false); }
-                    PollControl();
+                    try {PollDisplay(); PollControl();} catch(IOException) {}
                     int id;
                     if (WTSGetChildSessionId(out id) && id > 0 && id != parent && id != last)
                     {
@@ -129,15 +132,32 @@ class Host : Window
         Closing += (s, e) =>
         {
             if (IsVisible && initialized && !stopping) { e.Cancel = true; Dispatcher.BeginInvoke(new Action(ReturnControl)); return; }
+            resizing?.Dispose();
             tray.Dispose();
             if (manual != null) { manual.Dispose(); File.Delete(pause); }
             if (rdp.Connected == 1) rdp.Disconnect();
         };
     }
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         Directory.SetCurrentDirectory(AppDomain.CurrentDomain.BaseDirectory);
-        new Application().Run(new Host());
+        if(args.Length==1 && args[0]=="--enable") {Environment.ExitCode=WTSEnableChildSessions(true)?0:1;return;}
+        bool service=Array.IndexOf(args,"--background")>=0;
+        using var guard=new System.Threading.Mutex(true,@"Local\EgoDesktop-"+(service?"Host":"Home"),out bool first);
+        if(!first) {if(!service)File.WriteAllText("home.show","");return;}
+        var app=new Application();
+        if(service) {
+            File.WriteAllText("host.pid",Environment.ProcessId.ToString());
+            File.Delete("resize.pending");
+            File.Delete("display-"+Environment.ProcessId);
+            try {app.Run(new Host());} finally {File.Delete("host.pid");File.Delete("display-"+Environment.ProcessId);}
+        }
+        else app.Run(new Home());
+    }
+    [DllImport("wtsapi32.dll")] static extern bool WTSEnableChildSessions(bool enabled);
+    static void OpenHome()
+    {
+        Process.Start(new ProcessStartInfo(Environment.ProcessPath){ UseShellExecute=false });
     }
 }

@@ -9,6 +9,12 @@ using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
+if (args is ["--check"])
+{
+    try { Console.WriteLine(await DesktopTools.Check(CancellationToken.None)); }
+    catch(Exception e){ Console.Error.WriteLine(e.Message); Environment.ExitCode=1; }
+    return;
+}
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
@@ -31,8 +37,7 @@ public sealed class DesktopTools
     private static int Child()
     {
         if (!WTSGetChildSessionId(out var id) || id <= 0 || id == Parent ||
-            !Process.GetProcessesByName("EgoDesktop").Any(p => p.SessionId == Parent &&
-                string.Equals(p.MainModule?.FileName, Path.Combine(Bin, "EgoDesktop.exe"), StringComparison.OrdinalIgnoreCase)) ||
+            Resolution.HostId()==0 || !File.Exists(Resolution.FileAt("display-"+Resolution.HostId())) ||
             !WTSQuerySessionInformationW(IntPtr.Zero, id, 8, out var state, out _)) return 0;
         try { return Marshal.ReadInt32(state) == 0 ? id : 0; }
         finally { WTSFreeMemory(state); }
@@ -48,6 +53,7 @@ public sealed class DesktopTools
         {
             parent = Parent,
             child = id,
+            resolution=Resolution.Read(id==0?"resolution.txt":"display-"+Resolution.HostId()).ToString(),
             control = id == 0 ? "offline" : File.Exists(Pause(id)) ? "user" : "agent"
         });
     }
@@ -56,17 +62,41 @@ public sealed class DesktopTools
     public static async Task<string> Start(CancellationToken cancellationToken)
     {
         if (Child() != 0) return Status();
-        var info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            ArgumentList = { "-NoProfile", "-File", Path.GetFullPath(Path.Combine(Bin, "..", "Run.ps1")), "-ConnectOnly" }
-        };
-        using var process = Process.Start(info)!;
-        await process.WaitForExitAsync(cancellationToken);
-        if (process.ExitCode != 0 || Child() == 0) throw new InvalidOperationException("Connection failed. Check Run.ps1 and host.log.");
-        return Status();
+        using var process=Process.Start(new ProcessStartInfo(Path.Combine(Bin,"EgoDesktop.exe"),"--background"){
+            UseShellExecute=true, WindowStyle=ProcessWindowStyle.Hidden
+        });
+        for(int i=0;i<480;i++){
+            await Task.Delay(250,cancellationToken);
+            if(Child()!=0 && i>=10) return Status();
+            if(process!.HasExited && Resolution.HostId()==0) break;
+        }
+        throw new InvalidOperationException("Open Ego Desktop to check Windows setup and sign-in.");
+    }
+
+    [McpServerTool(Name="session_resize"), Description("Change the child desktop's actual pixel dimensions. Requires an idle agent-controlled desktop. Coordinates change. Take a fresh snapshot afterwards.")]
+    public static async Task<string> Resize(int width,int height,CancellationToken cancellationToken)
+    {
+        if(!Resolution.Try($"{width}x{height}",out var size)) throw new ArgumentException("Unsupported display size");
+        if(!await Gate.WaitAsync(0,cancellationToken)) throw new InvalidOperationException("Busy");
+        try {
+            int id=Child();
+            var path=Resolution.FileAt("resize.pending");
+            if(id==0 || File.Exists(Pause(id)) || File.Exists(path))throw new InvalidOperationException("Desktop unavailable");
+            size.Save("resize.pending");
+            for(int i=0;i<100 && File.Exists(path);i++) await Task.Delay(120,cancellationToken);
+            if(Child()!=id || File.Exists(path) || Resolution.Read("display-"+Resolution.HostId())!=size)
+                throw new InvalidOperationException("Display mode not applied. Check session_status.");
+            return Status();
+        } finally {Gate.Release();}
+    }
+    [McpServerTool(Name="session_check"), Description("Verify that a worker in the child session sees the requested pixel size without capturing a screen or sending input.")]
+    public static async Task<string> Check(CancellationToken cancellationToken)
+    {
+        var result=await RunWorker([new Step("measure")], cancellationToken);
+        var expected=Resolution.Read("display-"+Resolution.HostId());
+        if (result.IsError==true || result.Content[0] is not TextContentBlock t || !t.Text.Contains("pixels="+expected+";"))
+            throw new InvalidOperationException("Child display check failed");
+        return expected.ToString();
     }
 
     [McpServerTool(Name = "session_handoff"), Description("Request manual control for the user. Opens the child window. Only the user can return control.")]
@@ -78,7 +108,7 @@ public sealed class DesktopTools
         return Status();
     }
 
-    [McpServerTool(Name = "desktop_run"), Description("Run ordered child-only actions. Begin with launch(path, args) or attach(pid). Then maximize, minimize, snapshot (UIA), click(x,y), type(text), press(key e.g. ControlKey+S), wait(ms), record (start a local recording while focused), stop_record or capture (PNG). Use trusted programs only. Captures include the whole child screen.")]
+    [McpServerTool(Name = "desktop_run"), Description("Run ordered child-only actions. Begin with launch(path, args) or attach(pid). Then maximize, minimize, restore, snapshot (UIA), click(x,y), type(text), press(key e.g. ControlKey+S), wait(ms), record (start a local recording while focused), stop_record or capture / capture_window (PNG). Use trusted programs only. Captures include the whole child screen.")]
     public static async Task<CallToolResult> Run(Step[] steps, CancellationToken cancellationToken)
     {
         if (steps.Length is < 1 or > 64 || steps[0].op is not ("launch" or "attach"))

@@ -3,7 +3,8 @@ $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $parent=(Get-Process -Id $PID).SessionId
 $exe="$PSScriptRoot\bin\EgoDesktop.exe"
-$hostProcess=Get-Process EgoDesktop -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $parent -and $_.Path -eq $exe }
+$serviceId=Get-Content "$PSScriptRoot\bin\host.pid" -ErrorAction SilentlyContinue
+$hostProcess=Get-Process EgoDesktop -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $parent -and $_.Path -eq $exe -and $_.Id -eq $serviceId }
 if ($Stop) {
     foreach ($p in $hostProcess) {
         New-Item -Path "bin\stop-$($p.Id)" -ItemType File -Force | Out-Null
@@ -28,7 +29,7 @@ public static int State(int id){
 $child=0
 if (!$hostProcess) {
     if ([Ego.Connection]::WTSGetChildSessionId([ref]$child) -and $child -gt 0 -and [Ego.Connection]::State($child) -ne 4) {throw 'An existing child session belongs to another connection.'}
-    $hostProcess=Start-Process $exe -WindowStyle Hidden -PassThru
+    $hostProcess=Start-Process $exe -ArgumentList "--background" -WindowStyle Hidden -PassThru
 }
 for ($i=0;$i -lt 120;$i++){
     if ($hostProcess.HasExited) {Get-Content bin\host.log -Tail 4; throw 'Connection ended'}
