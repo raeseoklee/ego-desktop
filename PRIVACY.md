@@ -1,0 +1,33 @@
+# Privacy policy
+
+**English** | [한국어](PRIVACY.ko.md) · [Code signing policy](CODE_SIGNING.md)
+
+This policy covers the Ego Desktop Windows application, local MCP server and optional guest scripts. The project does not operate a telemetry endpoint, receive automatic crash reports or upload your sessions to its maintainer.
+
+## Who can see your data
+
+- While the dashboard is open and not minimized, a temporary scheduled task streams the child desktop, including other visible windows, through a local current-user pipe. The dashboard keeps these frames in memory and does not save them or forward them to MCP.
+- The host connects to the Windows child session on localhost. It disables RDP clipboard and drive redirection. Both desktops use your Windows account and share access to its files, settings and credentials. Signing in can start other Windows applications.
+- The bundled MCP server communicates over standard input and output. A client you authorize can start programs, send input, inspect UI text and receive results including logs and requested PNG screenshots. A full-screen capture can show unrelated windows. The client may send this data to a remote model or another service under its own policy. Check its permissions and retention settings before connecting.
+- Applications you launch may access the network, save documents or sync data under their own settings. Copying an MCP configuration places the executable path on the Windows clipboard, which may have history or sync enabled.
+- Optional PowerShell scripts can transfer commands and files to a selected Hyper-V VM or Windows Sandbox and copy results back. The Hyper-V adapter uses the supplied credential through PowerShell Direct. The supplied Sandbox configuration disables network and clipboard redirection. See the [guest guide](https://github.com/raeseoklee/ego-desktop/blob/main/backends/README.md).
+- GitHub hosts the repository, downloads and issue discussions under its [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). Windows services follow [Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement). The app does not send user sessions to SignPath.
+
+## What stays on disk
+
+The default installation folder is `%LOCALAPPDATA%\Programs\Ego Desktop`. Source builds normally use `bin` in the checkout.
+
+| Data | Purpose and lifetime |
+| --- | --- |
+| Language, resolution, host log and session files | Restore preferences, coordinate control and diagnose connections. Some files persist after exit. |
+| Task and step files | A temporary Windows scheduled task runs a batch in the child session. The MCP server writes the commands to a run folder, including typed text and launch arguments, and attempts to remove the task and input file after the run. A crash can leave them behind. |
+| Run folders | Logs, UI labels, paths, process IDs, errors and reports can remain beside the executables. Reports omit typed text and launch arguments from the action list. Visible text and screenshots can still contain them. |
+| Images and recordings | Capture requests save PNGs. Recording requests save silent JPEG frames of the primary child screen and a local HTML report. Files remain until removed. |
+
+## Control and removal
+
+Use only trusted clients and test data. **Take over** pauses automation at a cancellation point. **Disconnect** can leave applications running. Remove the MCP entry from your client and restart it to stop that integration. Save work and sign out of the child session to end it.
+
+To uninstall, exit the app and remove Ego Desktop from Windows Settings → Apps → Installed apps. After checking for files you need, delete unwanted run folders, logs and preferences. Uninstalling does not remove copies held by other applications, guests, clients or backups. To reverse the machine-wide child-session setting, first end the child session and run `.\ChildSessions.ps1 -Disable` from the source repository with administrator approval.
+
+For privacy concerns, contact the [maintainer](https://github.com/raeseoklee) privately. Never post personal data, screenshots, credentials or unredacted logs in public issues.

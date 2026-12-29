@@ -13,6 +13,34 @@ partial class Host
     readonly TextBlock explain=new(),metrics=new();
     readonly Button zoom=new(),settings=new();
     readonly Border bar=new();
+    // Reserve the same space even when idle so activity never moves the RDP surface.
+    readonly Border frame=new(){BorderThickness=new Thickness(FrameWidth),Background=Palette.Stage};
+    bool working;
+    ViewerGlow glow;
+    void UpdateActivity()
+    {
+        var next=manual==null && Lease.IsWorking(child);
+        if(next==working)return;
+        working=next;
+        ShowDriver(manual!=null);
+        PaintBar(manual!=null);
+    }
+    void UpdateLight()
+    {
+        frame.BorderBrush=manual!=null?Palette.You:
+            working && IsVisible && WindowState!=WindowState.Minimized?ActivityLight.Create(true):Palette.Stage;
+        PositionGlow();
+    }
+    void PositionGlow()
+    {
+        if(!working || manual!=null || !IsVisible || WindowState==WindowState.Minimized ||
+            SystemParameters.HighContrast || view==null || !view.IsVisible || view.ActualWidth<1 || view.ActualHeight<1){
+            glow?.Hide();
+            return;
+        }
+        glow??=new ViewerGlow(this);
+        glow.Align(view);
+    }
     WindowsFormsHost view;
     readonly System.Windows.Forms.Panel surface = new()
     {
@@ -55,6 +83,8 @@ partial class Host
         foreach(var text in new[]{status,explain,metrics}) text.VerticalAlignment=VerticalAlignment.Center;
         strip.LayoutUpdated+=delegate {explain.Visibility=explain.DesiredSize.Width<=strip.ColumnDefinitions[1].ActualWidth?Visibility.Visible:Visibility.Hidden;};
         bar.Child=strip;
+        IsVisibleChanged+=delegate {UpdateLight();};
+        StateChanged+=delegate {UpdateLight();};
         PaintBar(false);
     }
     // The whole bar shows who is driving.
@@ -62,15 +92,17 @@ partial class Host
     {
         settings.Content=Loc.Text("Settings");settings.ToolTip=Loc.Text("SettingsHint");
         zoom.Content=native?Loc.Text("Fit"):Loc.Text("Native");zoom.ToolTip=Loc.Text("ZoomHint");
-        status.Text=driving?Loc.Text("TakeOver"):Loc.Text("Preview");
+        status.Text=Loc.Text(driving?"TakeOver":working?"Working":"Idle");
+        Title="Ego Desktop · "+status.Text;
+        UpdateLight();
         explain.Text=driving?Loc.Text("Paused"):Loc.Text("ReadOnly");
         back.Content=driving?Loc.Text("Return"):Loc.Text("TakeOver");
         back.ToolTip=driving?Loc.Text("ReturnHint"):Loc.Text("TakeHint");
-        var ground=driving?Palette.You:Palette.Ink;
+        var ground=driving?Palette.You:working?Palette.AgentDark:Palette.Ink;
         var front=driving?Palette.Ink:Palette.White;
         bar.Background=ground;
         status.Foreground=front;
-        explain.Foreground=metrics.Foreground=driving?Palette.Ink:Palette.BarSub;
+        explain.Foreground=metrics.Foreground=driving?Palette.Ink:working?Palette.White:Palette.BarSub;
         settings.Style=zoom.Style=(Style)Resources[driving?"manualQuiet":"previewQuiet"];
         back.Style=(Style)Resources[driving?"manualSolid":"previewSolid"];
         Ui.Caption(this,ground,front);
@@ -105,8 +137,13 @@ partial class Host
         surface.Controls.Add(rdp);
         view=new WindowsFormsHost {Child=surface,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         stage.Children.Add(view);
-        panel.Children.Add(stage);
-        stage.SizeChanged+=delegate {LayoutDesktop();};
+        LocationChanged+=delegate {PositionGlow();};
+        view.SizeChanged+=delegate {PositionGlow();};
+        view.IsVisibleChanged+=delegate {PositionGlow();};
+        Closed+=delegate {glow=null;};
+        frame.Child=stage;
+        panel.Children.Add(frame);
+        stage.SizeChanged+=delegate {LayoutDesktop();PositionGlow();};
         DpiChanged+=delegate {Dispatcher.InvokeAsync(LayoutDesktop,DispatcherPriority.Loaded);};
         rdp.DesktopResized+=(width,height)=>{
             if(width>0 && height>0) {

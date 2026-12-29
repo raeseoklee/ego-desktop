@@ -8,7 +8,10 @@ try {
         $Compiler=@("$root\artifacts\inno\tools\ISCC.exe","${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe","$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object {Test-Path $_} | Select-Object -First 1
     }
     if(!$Compiler){throw 'Install Inno Setup 6 or supply -Compiler with the path to ISCC.exe'}
-    $restore=@('-p:RestoreSources=https://api.nuget.org/v3/index.json','-p:NuGetAuditMode=all',
+    # Keep the PE ProductVersion identical across the installer and our executables.
+    # The release attestation identifies the source commit.
+    $restore=@('-p:IncludeSourceRevisionInInformationalVersion=false',
+        '-p:RestoreSources=https://api.nuget.org/v3/index.json','-p:NuGetAuditMode=all',
         '-p:WarningsAsErrors=NU1900%3BNU1903%3BNU1904%3BNU1905')
     $stage=New-Item -ItemType Directory -Path "$root\artifacts\stage-$([guid]::NewGuid())" -Force
     foreach($component in 'Worker','Host'){

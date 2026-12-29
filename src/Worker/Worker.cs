@@ -175,7 +175,16 @@ class Worker
     static void Main(string[] args)
     {
         session = Process.GetCurrentProcess().SessionId;
-        if (args.Length != 3 || session <= 0 || session != int.Parse(args[0]) || session == int.Parse(args[1])) return;
+        if (args.Length is not (3 or 4) || session<=0 || !int.TryParse(args[0],out int target) || session!=target
+            || !int.TryParse(args[1],out int parent) || session==parent) return;
+        if(args.Length==4){
+            if(parent<=0 || args[3]!="--thumbnail" || !Guid.TryParse(args[2],out Guid channel))return;
+            SetProcessDPIAware();
+            try {Thumbnail.Run(parent,channel);}
+            catch(Exception e) when(e is IOException or TimeoutException or UnauthorizedAccessException
+                or ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or ExternalException) {}
+            return;
+        }
         dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Guid.Parse(args[2]).ToString());
         evidence = new Evidence(dir, session);
         string error = null;
@@ -187,6 +196,7 @@ class Worker
             using (lease = new Lease(session))
             {
                 var steps = JsonSerializer.Deserialize<Step[]>(File.ReadAllText(Path.Combine(dir, "steps.json")), new JsonSerializerOptions { IncludeFields = true });
+                using var activity=Array.Exists(steps,s=>s.op!="measure")?Lease.MarkWorking(session):null;
                 foreach (var s in steps) { evidence.Begin(s); Execute(s); }
             }
             result = "ok";
