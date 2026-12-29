@@ -55,9 +55,8 @@ sealed class Evidence(string directory, int session)
     {
         var outcome = error == null ? "PASS" : "STOP";
         int failedStep=error==null?0:actions.Count;
-        File.WriteAllText(Path.Combine(directory,"summary.json"),JsonSerializer.Serialize(new {
-            format="ego-desktop/1",outcome,failedStep,operations,durationMs=clock.ElapsedMilliseconds,frames=frames.Count
-        }));
+        var summary=new RunSummary("ego-desktop/1",outcome,failedStep,operations.ToArray(),clock.ElapsedMilliseconds,frames.Count);
+        File.WriteAllText(Path.Combine(directory,"summary.json"),JsonSerializer.Serialize(summary));
         var steps = WebUtility.HtmlEncode(string.Join(Environment.NewLine, actions));
         var message = WebUtility.HtmlEncode(error);
         string report = $$"""
@@ -72,6 +71,7 @@ img{display:block;width:100%;margin-bottom:12px}button{background:#174b7a;color:
 </style>
 <header><h1>ego-desktop / Session {{session}}</h1><b>{{outcome}}</b></header>
 <p>{{DateTimeOffset.Now:u}} · {{clock.ElapsedMilliseconds}} ms · {{frames.Count}} frames · {{Environment.OSVersion.Version}}</p>
+<p>Run <code>{{WebUtility.HtmlEncode(Path.GetFileName(directory))}}</code> · <a href="summary.json">Summary</a></p>
 <b>{{(failedStep>0?"Step "+failedStep+" — ":"")}}{{message}}</b>
 <main id="player" hidden><img id="frame" alt="Recorded desktop"><nav><button id="play">Play</button><input id="seek" type="range" min="0" value="0" aria-label="Frame"><output id="time"></output></nav></main>
 <h2>Reproduction steps</h2><pre>{{steps}}</pre>

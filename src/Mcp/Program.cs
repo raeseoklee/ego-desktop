@@ -121,6 +121,8 @@ public sealed partial class DesktopTools
 
     private static async Task<CallToolResult> RunWorker(Step[] steps, CancellationToken token)
     {
+        var policyVersion=File.GetLastWriteTimeUtc(DesktopPolicy.FileName);
+        DesktopPolicy.Load().CheckAll(steps);
         int id = Child();
         if (id == 0 || File.Exists(Pause(id))) throw new InvalidOperationException("Session offline or under user control");
         string run = Guid.NewGuid().ToString(), name = "EgoWorker-" + run;
@@ -156,10 +158,12 @@ public sealed partial class DesktopTools
                 if(!File.Exists(done))instance.Stop();
                 throw;
             }
+            if(File.GetLastWriteTimeUtc(DesktopPolicy.FileName)!=policyVersion)
+                throw new OperationCanceledException("Access settings changed during execution");
             var result = new CallToolResult
             {
                 IsError = File.ReadAllText(done) != "ok",
-                Content = [new TextContentBlock { Text = File.ReadAllText(Path.Combine(dir, "events.log")) }]
+                Content = [new TextContentBlock { Text = $"runId={run}\n"+File.ReadAllText(Path.Combine(dir, "events.log")) }]
             };
             foreach (var image in Directory.GetFiles(dir, "screen-*.png").OrderBy(f => int.Parse(Path.GetFileNameWithoutExtension(f)[7..])))
                 result.Content.Add(ImageContentBlock.FromBytes(File.ReadAllBytes(image), "image/png"));

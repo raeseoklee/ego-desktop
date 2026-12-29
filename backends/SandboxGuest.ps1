@@ -12,7 +12,7 @@ try {
     Copy-Item "$PSScriptRoot\steps.json" "$root\$run"
     $p=Start-Process "$root\Worker.exe" -ArgumentList "$id 0 $run" -WindowStyle Hidden -PassThru
     if (!$p.WaitForExit(60000)) {$p.Kill(); throw 'Worker timed out'}
-    foreach ($pattern in 'events.log','report.html','screen-*.png','frame-*.jpg') {
+    foreach ($pattern in 'events.log','summary.json','report.html','screen-*.png','frame-*.jpg') {
         Get-ChildItem "$root\$run" -Filter $pattern -File | Copy-Item -Destination $out
     }
     Copy-Item "$root\$run\done" $out

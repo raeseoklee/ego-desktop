@@ -37,7 +37,7 @@ try {
             Test-EgoProductMetadata (Get-Item "$dir/$name")
         }
         $env:EGO_TEST_BIN=$dir
-        node tests/mcp.mjs --discovery-only
+        node tests/mcp.mjs --offline
         if($LASTEXITCODE){throw "MCP failed for $language"}
         Write-Host "PASS $language setup and MCP discovery"
     }

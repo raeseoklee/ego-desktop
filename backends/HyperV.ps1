@@ -53,13 +53,13 @@ try {
             Remove-Item -LiteralPath "$dir\$run\steps.json" -ErrorAction SilentlyContinue
         }
     }
-    foreach ($name in 'events.log','report.html','screen-*.png','frame-*.jpg','done') {
+    foreach ($name in 'events.log','summary.json','report.html','screen-*.png','frame-*.jpg','done') {
         $files=Invoke-Command -Session $remote -ArgumentList "$dir\$Run",$name -ScriptBlock {
             param($folder,$pattern)
             Get-ChildItem -LiteralPath $folder -File -Filter $pattern | Select-Object -ExpandProperty Name
         }
         foreach ($file in $files) {
-            if ($file -notmatch '^(events\.log|report\.html|screen-\d+\.png|frame-\d+\.jpg|done)$') {throw 'Unexpected artifact'}
+            if ($file -notmatch '^(events\.log|summary\.json|report\.html|screen-\d+\.png|frame-\d+\.jpg|done)$') {throw 'Unexpected artifact'}
             Copy-Item -LiteralPath "$dir\$Run\$file" -Destination $Results -FromSession $remote
         }
     }
