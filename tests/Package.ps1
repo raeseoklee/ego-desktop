@@ -2,6 +2,14 @@
 $ErrorActionPreference='Stop'
 $version=([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
 $exe=Get-Item "artifacts/EgoDesktop-$version-win-x64.exe"
+function Test-EgoProductMetadata([System.IO.FileInfo]$File) {
+    $info=$File.VersionInfo
+    if($info.ProductName.Trim() -cne 'Ego Desktop' -or $info.ProductVersion.Trim() -cne $version){
+        throw "Unexpected product metadata in $($File.Name): $($info.ProductName) $($info.ProductVersion)"
+    }
+    Write-Host "PASS $($File.Name) product metadata ($version)"
+}
+Test-EgoProductMetadata $exe
 if((Get-Content "$exe.sha256") -ne "$((Get-FileHash $exe).Hash)  $($exe.Name)"){throw 'Bad installer checksum'}
 $en=Get-Content src/Host/en.json -Raw | ConvertFrom-Json -AsHashtable
 $ko=Get-Content src/Host/ko.json -Raw | ConvertFrom-Json -AsHashtable
@@ -22,10 +30,12 @@ try {
         $result=Start-Process $exe.FullName -ArgumentList $argsList -WindowStyle Hidden -Wait -PassThru
         if($result.ExitCode -ne 0){throw "Setup failed: $($result.ExitCode)"}
         if((Get-Content "$dir/language.txt") -ne $language){throw "Unexpected language for $language"}
-        foreach($file in 'EgoDesktop.exe','Worker.exe','EgoDesktop.Mcp.exe','LICENSE','THIRD-PARTY-NOTICES.md','licenses/Packages.txt','licenses/MCP-LICENSE','licenses/Runtime-MIT.txt'){
+        foreach($file in 'EgoDesktop.exe','Worker.exe','EgoDesktop.Mcp.exe','LICENSE','THIRD-PARTY-NOTICES.md','licenses/Packages.txt','licenses/MCP-LICENSE','licenses/Runtime-MIT.txt','PRIVACY.md','PRIVACY.ko.md'){
             if(!(Test-Path "$dir/$file" -PathType Leaf)){throw "Missing $file"}
         }
-        if((Get-Item "$dir/EgoDesktop.exe").VersionInfo.ProductVersion.Split('+')[0] -ne $version){throw 'Incorrect product version'}
+        foreach($name in 'EgoDesktop.exe','EgoDesktop.Mcp.exe','Worker.exe'){
+            Test-EgoProductMetadata (Get-Item "$dir/$name")
+        }
         $env:EGO_TEST_BIN=$dir
         node tests/mcp.mjs --discovery-only
         if($LASTEXITCODE){throw "MCP failed for $language"}

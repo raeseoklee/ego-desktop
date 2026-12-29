@@ -99,7 +99,7 @@ partial class Host : Window
                 timer.Tick += delegate
                 {
                     if (File.Exists(stop)) { timer.Stop(); File.Delete(stop); stopping = true; Close(); return; }
-                    if (child != 0 && File.Exists(preview)) { File.Delete(preview); ShowDesktop(false); }
+                    if (child != 0 && File.Exists(preview)) { File.Delete(preview); ShowDesktop(manual!=null); }
                     if(++languageTicks>=6){
                         languageTicks=0;
                         if(Loc.Refresh()){
@@ -110,6 +110,7 @@ partial class Host : Window
                         }
                     }
                     try {PollDisplay(); PollControl();} catch(IOException) {}
+                    UpdateActivity();
                     int id;
                     if (WTSGetChildSessionId(out id) && id > 0 && id != parent && id != last)
                     {
@@ -125,6 +126,7 @@ partial class Host : Window
             if (IsVisible && initialized && !stopping) { e.Cancel = true; Dispatcher.BeginInvoke(new Action(ReturnControl)); return; }
             resizing?.Dispose();
             tray.Dispose();
+            agentIcon.Dispose();manualIcon.Dispose();workingIcon.Dispose();
             if (manual != null) { manual.Dispose(); File.Delete(pause); }
             if (rdp.IsConnected) rdp.Disconnect();
         };

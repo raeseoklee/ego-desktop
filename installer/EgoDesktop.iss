@@ -2,6 +2,9 @@
 AppId={{465252CA-2118-4382-926A-E1F9A175D477}
 AppName=Ego Desktop
 AppVersion={#ReleaseVersion}
+VersionInfoVersion={#ReleaseVersion}.0
+VersionInfoProductName=Ego Desktop
+VersionInfoProductTextVersion={#ReleaseVersion}
 AppPublisher=Ego Desktop
 DefaultDirName={localappdata}\Programs\Ego Desktop
 DefaultGroupName=Ego Desktop
@@ -77,6 +80,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 [Files]
 Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\SECURITY.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\PRIVACY*.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\Ego Desktop"; Check: not IsPackageTest; Filename: "{app}\EgoDesktop.exe"

@@ -10,6 +10,7 @@ using System.Windows.Threading;
 partial class Host
 {
     const int BarHeight=60;
+    const int FrameWidth=3;
     [StructLayout(LayoutKind.Sequential)] struct Box { public int Left,Top,Right,Bottom; public readonly int Width=>Right-Left; public readonly int Height=>Bottom-Top; }
     [StructLayout(LayoutKind.Sequential)] struct MonitorInfo { public int Size; public Box Monitor,Work; public uint Flags; }
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Box box);
@@ -55,7 +56,9 @@ partial class Host
         return Resolution.Fit(width,height,screen.Width,screen.Height);
     }
     static Limits LimitsFor(int frameWidth,int frameHeight,double scale,int maxWidth,int maxHeight)=>
-        new(frameWidth,frameHeight+(int)Math.Round(BarHeight*scale),(int)Math.Ceiling(690*scale),maxWidth,maxHeight);
+        new(frameWidth+2*(int)Math.Round(FrameWidth*scale),
+            frameHeight+2*(int)Math.Round(FrameWidth*scale)+(int)Math.Round(BarHeight*scale),
+            (int)Math.Ceiling(690*scale),maxWidth,maxHeight);
 
     (Limits Limits,Box Window,Box Work) Measure(IntPtr handle,double share)
     {

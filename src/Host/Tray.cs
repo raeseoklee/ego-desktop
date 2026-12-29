@@ -6,11 +6,29 @@ using System.Windows.Forms;
 partial class Host
 {
     readonly NotifyIcon tray=new();
-    System.Drawing.Icon agentIcon,manualIcon;
+    System.Drawing.Icon agentIcon,manualIcon,workingIcon;
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool DestroyIcon(IntPtr icon);
+    static System.Drawing.Icon WorkingIcon(System.Drawing.Icon source)
+    {
+        using var image=source.ToBitmap();
+        using(var g=Graphics.FromImage(image)){
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            float d=image.Width*.45f;
+            using var ink=new SolidBrush(Ui.Gdi(Palette.Ink));
+            using var cyan=new SolidBrush(Color.FromArgb(104,224,255));
+            g.FillEllipse(ink,image.Width-d,0,d,d);
+            g.FillEllipse(cyan,image.Width-.85f*d,.15f*d,.7f*d,.7f*d);
+        }
+        var handle=image.GetHicon();
+        try {return (System.Drawing.Icon)System.Drawing.Icon.FromHandle(handle).Clone();}
+        finally {DestroyIcon(handle);}
+    }
     void BuildTray()
     {
         int size=(int)Math.Round(16*Ui.TrayScale());
         agentIcon=System.Drawing.Icon.ExtractIcon(Environment.ProcessPath,0,size)??System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath);
+        workingIcon=WorkingIcon(agentIcon);
         using(var file=typeof(Host).Assembly.GetManifestResourceStream("Manual.ico")) manualIcon=new System.Drawing.Icon(file,size,size);
         ShowDriver(false);
         tray.ContextMenuStrip=BuildMenu();
@@ -18,8 +36,8 @@ partial class Host
     }
     void ShowDriver(bool user)
     {
-        tray.Icon=user?manualIcon:agentIcon;
-        tray.Text=user?Loc.Text("ManualTray"):"Ego Desktop";
+        tray.Icon=user?manualIcon:working?workingIcon:agentIcon;
+        tray.Text=user?Loc.Text("ManualTray"):working?"Ego Desktop · "+Loc.Text("Working"):"Ego Desktop";
     }
     Action RefreshMenu;
     ContextMenuStrip BuildMenu()

@@ -4,18 +4,39 @@
 
 **English** | [한국어](README.ko.md)
 
+[Download for Windows](https://github.com/raeseoklee/ego-desktop/releases/latest) · [Privacy policy](PRIVACY.md)
+
+The Windows installer is unsigned.
+
 Let an MCP agent use Windows apps on a separate desktop while you keep working on yours. Preview the agent’s screen, take control when you need to, then hand it back.
 
-![Ego Desktop showing a 2560 × 1440 local screen and a separate 1920 × 1080 agent screen with independent cursors](docs/media/dashboard.png)
+![Agent desktop preview with the active task indicator](docs/media/dashboard.png)
 
-The screenshots show the app’s dashboard with simulated session states.
+The screenshots use sample session data. Click the preview to enlarge it. The dashboard and viewer show who has control.
+
+| Status | What it means |
+| --- | --- |
+| Agent idle | Connected and waiting. The preview is read-only. |
+| Agent active | A blue glow appears while the worker runs an automation batch, including waits. The glow stays out of screenshots captured inside the child session. |
+| Take over | You control the desktop. The border turns yellow and automation pauses. |
+
+The labels remain visible with Windows animations disabled. High contrast mode omits the glow.
+
+<details>
+<summary>Compare resolutions before connecting</summary>
+
+The dashboard draws your primary display and the requested agent desktop at the same scale. Change the resolution to see how they compare. Once connected, the diagram switches to a live preview.
+
+![Primary display and agent desktop drawn to scale](docs/media/comparison.png)
+
+</details>
 
 <details>
 <summary>See the dashboard when you take control</summary>
 
-Select **Take over**. The agent pauses, the yellow cursor moves to the agent’s screen, and the tray icon turns yellow. In the viewer, select **Return to agent** to hand control back.
+Select **Take over**. The agent pauses and the preview border and tray icon turn yellow. In the viewer, select **Return to agent** to hand control back.
 
-![Manual control with the yellow cursor on the agent screen and resolution settings disabled](docs/media/manual.png)
+![Manual control with resolution settings disabled](docs/media/manual.png)
 
 </details>
 
@@ -27,11 +48,13 @@ The local host embeds the Windows RDP ActiveX control and connects to a [Windows
 
 Run the x64 installer and open **Ego Desktop** from Start. Setup is per user and includes the runtime. English is the default. Choose Korean during setup or select **한국어** in the dashboard’s upper-right corner. Select **English** to switch back. The app remembers your choice.
 
-The **Enable child sessions** button requests Windows elevation only for the machine-wide child-session setting. Click **Start session**, then **Test connection** to verify the guest pixel dimensions without taking a screenshot. The desktop stays hidden until you request a preview. Closing the control panel leaves a running session available from the tray.
+The **Enable child sessions** button requests Windows elevation only for the machine-wide child-session setting. Click **Start session**, then **Test connection** to verify the guest pixel dimensions without taking a screenshot. While the dashboard is open, it shows a read-only thumbnail of the child desktop. Click it for a larger view. Minimize or close the dashboard to stop the thumbnail. Closing the control panel leaves a running session available from the tray.
 
 Use the resolution picker or enter a size such as `1536x864`. The default is 1920×1080. The actual desktop can change while idle, so inspect the app again before using coordinates. **Fit to window** preserves aspect ratio. **Actual size (100%)** displays native pixels and may require scrolling. Resizing the preview alone never resizes the guest. Settings and local reports can remain after uninstall.
 
-Select **Copy Codex config** or **Copy JSON**. Paste the settings into your client configuration, then restart the client. The installed version bundles the host, worker and MCP server. The developer scripts and optional guest adapters are distributed in source form.
+Under **MCP server · stdio**, choose the format your client accepts. Use **Copy JSON** for `mcpServers` clients such as Claude Desktop, **Copy TOML** for `[mcp_servers.ego-desktop]`, or **Copy path** to set the command for a local stdio server with no arguments. Merge the entry with existing servers and restart the client.
+
+The installed version bundles the host, worker and MCP server. The developer scripts and optional guest adapters are distributed in source form.
 
 ## Build and connect
 

@@ -97,6 +97,8 @@ jobs:
           gh release create "$GITHUB_REF_NAME" "$FILE" "$FILE.sha256" \
             --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
             --title "Ego Desktop ${GITHUB_REF_NAME#v} · Windows x64" \
-            --notes "Windows x64 setup includes the .NET runtime and MCP server. Verify the installer using the [provenance instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/SECURITY.md). The EXE has no Windows Authenticode signature. Child sessions share your Windows account. Only connect trusted clients.
+            --notes "Ego Desktop lets an MCP agent use Windows apps in a separate child session while you work on your PC. The x64 installer includes the .NET runtime and MCP server. Both desktops share your Windows account. Only connect trusted clients.
+
+          This installer has no Windows Authenticode signature. [Privacy policy](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/PRIVACY.md) · [Verify provenance](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/SECURITY.md#release-verification)
 
           [English](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md) · [한국어](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.ko.md)"

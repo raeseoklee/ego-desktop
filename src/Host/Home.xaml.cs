@@ -17,10 +17,10 @@ partial class Home : Window
     readonly string mcp=Resolution.FileAt("EgoDesktop.Mcp.exe");
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(500)};
     int hostId,child;
-    bool enabled,online,manual,waiting;
+    bool enabled,online,manual,waiting,working;
     DateTime started;
     Resolution? pending,lastSize;
-    Resolution actual;
+    Resolution actual=Resolution.Default;
     string said,beforeManual;
     static string Locked=>Loc.Text("Locked");
     public Home()
@@ -29,7 +29,7 @@ partial class Home : Window
         ApplyLanguage();
         SourceInitialized+=delegate {Ui.Caption(this,Palette.Ground,Palette.Ink);};
         Edition.Text=typeof(Home).Assembly.GetName().Version.ToString(3);
-        // Typing or picking a size reshapes the drawing before it is applied.
+        // Show the configured size before connecting and the actual size while online.
         Sizes.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,new TextChangedEventHandler((_,e)=>{
             if(e.OriginalSource is TextBox box) Draw(box.Text);
         }));
@@ -38,7 +38,21 @@ partial class Home : Window
         Say(Loc.Text("Trust"));
         timer.Tick+=delegate {Refresh();};
         Refresh(); timer.Start();
-        Closed+=delegate {timer.Stop();};
+        IsVisibleChanged+=delegate {SyncFeed();};
+        StateChanged+=delegate {SyncFeed();};
+        Viewport.SizeChanged+=delegate {
+            var area=new Rect(Viewport.RenderSize);
+            Viewport.Clip=new System.Windows.Media.RectangleGeometry(area,7,7);
+        };
+        Closing+=async (_,e)=>{
+            timer.Stop();
+            StopFeed();
+            if(pendingFeeds.IsCompleted)return;
+            e.Cancel=true;
+            Hide();
+            await pendingFeeds;
+            Close();
+        };
     }
     void ApplyLanguage()
     {
@@ -60,25 +74,19 @@ partial class Home : Window
         AutomationProperties.SetName(Note,text);
         UIElementAutomationPeer.FromElement(Note)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
-    void Draw(string typed)
-    {
-        var size=Resolution.Try(typed,out var valid)?valid:actual;
-        var screen=System.Windows.Forms.Screen.PrimaryScreen.Bounds;
-        Screens.Show(!online?(waiting?SceneState.Connecting:SceneState.Off):manual?SceneState.Manual:SceneState.Agent,
-            new(screen.Width,screen.Height),size,size!=actual);
-    }
     void Present()
     {
         var (headline,hint,action)=online
             ?manual
                 ?(Loc.Text("ManualTitle"),Loc.Text("ManualHint"),Loc.Text("ShowControl"))
-                :(Loc.Text("AgentTitle"),Loc.Text("AgentHint"),Loc.Text("Preview"))
+                :(Loc.Text(working?"WorkingTitle":"AgentTitle"),Loc.Text("AgentHint"),Loc.Text("Preview"))
             :waiting?(Loc.Text("ConnectingTitle"),Loc.Text("SignIn"),Loc.Text("Connecting"))
             :enabled?(Loc.Text("OffTitle"),Loc.Text("OffHint"),Loc.Text("Start"))
             :(Loc.Text("SetupTitle"),Loc.Text("SetupHint"),Loc.Text("Enable"));
         Headline.Text=headline;
         Hint.Text=Ui.Words(hint);AutomationProperties.SetName(Hint,hint);
         Primary.Content=action;Primary.IsEnabled=!waiting;
+        Primary.Visibility=online&&!manual?Visibility.Collapsed:Visibility.Visible;
         Manual.Visibility=online&&!manual?Visibility.Visible:Visibility.Collapsed;
         Stop.Visibility=hostId>0&&!manual?Visibility.Visible:Visibility.Collapsed;
         Sizes.IsEnabled=Restore.IsEnabled=!manual;
@@ -98,6 +106,7 @@ partial class Home : Window
             hostId=Resolution.HostId();
             online=hostId>0 && File.Exists("display-"+hostId) && WTSGetChildSessionId(out child) && child>0;
             manual=online && File.Exists($"session-{child}.pause");
+            working=online && !manual && Lease.IsWorking(child);
             if(previous!=0 && hostId==0 && waiting) Say(Loc.Text("Failed"));
             waiting=hostId>0&&!online;
             actual=Resolution.Read(online?"display-"+hostId:"resolution.txt");
@@ -109,8 +118,9 @@ partial class Home : Window
                 Say(actual==pending.Value?Loc.Text("Applied"):Loc.Text("Rejected"));
                 pending=null;
             }
+            SyncFeed();
             Present();
-        } catch(IOException) {}
+        } catch(IOException) {StopFeed();}
     }
     async void Connect(object sender,RoutedEventArgs e)
     {
@@ -119,7 +129,7 @@ partial class Home : Window
                 var p=Process.Start(new ProcessStartInfo(Environment.ProcessPath,"--enable"){Verb="runas",UseShellExecute=true});
                 await p.WaitForExitAsync();
                 Say(p.ExitCode==0?Loc.Text("Enabled"):Loc.Text("EnableFailed"));
-            } else if(online) File.WriteAllText("preview-"+hostId,"");
+            } else if(online) OpenPreview(sender,e);
             else {
                 if(!SaveSize())return;
                 Process.Start(new ProcessStartInfo(Environment.ProcessPath,"--background"){UseShellExecute=false});
@@ -147,12 +157,19 @@ partial class Home : Window
         return true;
     }
     void Change(object sender,RoutedEventArgs e){SaveSize();Refresh();}
-    void Copy(string text){
-        try {Clipboard.SetText(text);Say(Loc.Text("Copied"));}
+    void Copy(string text,string message="Copied"){
+        try {Clipboard.SetText(text);Say(Loc.Text(message));}
         catch(COMException){Say(Loc.Text("ClipboardBusy"));}
     }
-    void CopyToml(object sender,RoutedEventArgs e)=>Copy("[mcp_servers.ego-desktop]\ncommand = "+JsonSerializer.Serialize(mcp));
-    void CopyJson(object sender,RoutedEventArgs e)=>Copy(JsonSerializer.Serialize(new {mcpServers=new System.Collections.Generic.Dictionary<string,object>{{"ego-desktop",new {command=mcp}}}},new JsonSerializerOptions{WriteIndented=true}));
+    void CopyPath(object sender,RoutedEventArgs e)=>Copy(mcp,"PathCopied");
+    void CopyToml(object sender,RoutedEventArgs e)=>Copy(McpToml(mcp));
+    void CopyJson(object sender,RoutedEventArgs e)=>Copy(McpJson(mcp));
+    static string McpToml(string path)=>"[mcp_servers.ego-desktop]\ncommand = \""+path.Replace("\\","\\\\")+"\"";
+    static string McpJson(string path)=>JsonSerializer.Serialize(new {
+        mcpServers=new System.Collections.Generic.Dictionary<string,object>{
+            ["ego-desktop"]=new {command=path,args=Array.Empty<string>()}
+        }
+    },new JsonSerializerOptions{WriteIndented=true});
     async void Check(object sender,RoutedEventArgs e)
     {
         if(!online||manual){Say(manual?Loc.Text("ReturnFirst"):Loc.Text("StartFirst"));return;}

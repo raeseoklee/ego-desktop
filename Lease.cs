@@ -18,5 +18,18 @@ sealed class Lease : IDisposable
     {
         if (File.Exists(pause)) throw new OperationCanceledException("Control requested by user");
     }
+    // The exclusive lease is also held by the viewer, probes and resolution checks.
+    // Only an automation batch advertises activity. Windows removes the empty
+    // marker when the worker exits, including on cancellation or a crash.
+    static string Marker(int id)=>Path.Combine(AppContext.BaseDirectory,$"session-{id}.active");
+    public static bool IsWorking(int id)=>id>0 && File.Exists(Marker(id));
+    public static IDisposable MarkWorking(int id)
+    {
+        try {
+            return new FileStream(Marker(id),FileMode.Create,FileAccess.Write,
+                FileShare.Read|FileShare.Delete,1,FileOptions.DeleteOnClose);
+        } catch(IOException){return null;}
+          catch(UnauthorizedAccessException){return null;}
+    }
     public void Dispose() { stream.Dispose(); }
 }
