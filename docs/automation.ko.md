@@ -48,4 +48,8 @@ dotnet run --project tests/Local -c Release -- src/Host/bin/Release/net10.0-wind
 .\tests\Package.ps1
 ```
 
+PowerShell 7에서 `.\tests\Soak.ps1 -Bin <빌드된-실행파일-폴더>`를 실행하면 임시 MCP 서버에 2,400회 조회를 요청합니다. `artifacts/soak-*` 아래 CSV에 누적 CPU 시간, 전용 메모리, 작업 집합, 핸들과 스레드 수를 기록합니다. 호스트, 실시간 미리보기, 녹화는 측정 범위에서 제외됩니다.
+
+자식 세션 테스트는 전용 폴더에서 취소, 직접 제어 요청, 권한 변경을 모의합니다. 실제 시험 결과를 비교하려면 `EGO_TEST_BIN`에 빌드된 실행 파일 폴더를 지정하고 `node tests/mcp.mjs --offline <테스트-결과-폴더>`를 실행하세요. 자식 세션 테스트가 출력한 폴더에서 완료 표시와 요약 파일만 임시 MCP 폴더로 복사합니다.
+
 연결된 테스트용 자식 세션이 유휴 상태일 때 `.\tests\ChildFixture.ps1 -ReadOnly`를 실행하면 임시 테스트 앱을 열어 조회와 차단 동작을 검사합니다. 입력과 비밀번호 가림 캡처는 민감한 정보가 없는 테스트 화면에서 `.\tests\ChildFixture.ps1 -IncludePointer -IncludeWindowCapture`로 확인합니다. artifacts 아래에 화면 내용이 남을 수 있습니다.

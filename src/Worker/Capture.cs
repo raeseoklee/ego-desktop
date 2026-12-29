@@ -14,12 +14,7 @@ partial class Worker
             var info=node.Current;
             if(info.IsOffscreen)continue;
             var r=info.BoundingRectangle;
-            if(r.IsEmpty || r.Width<=0 || r.Height<=0)
-                throw new InvalidOperationException("Cannot determine password field bounds");
-            var mask=Rectangle.FromLTRB((int)Math.Floor(r.Left)-4,(int)Math.Floor(r.Top)-4,
-                (int)Math.Ceiling(r.Right)+4,(int)Math.Ceiling(r.Bottom)+4);
-            mask.Offset(-bounds.Left,-bounds.Top);
-            yield return mask;
+            yield return PasswordMask.Region(bounds,r.Left,r.Top,r.Right,r.Bottom);
         }
     }
 
@@ -42,7 +37,7 @@ partial class Worker
             g.CopyFromScreen(bounds.Location,Point.Empty,bounds.Size);
             if(masks!=null){
                 masks.AddRange(Secrets(handle,bounds));
-                foreach(var mask in masks)g.FillRectangle(Brushes.Black,mask);
+                PasswordMask.Apply(g,masks);
             }
             if(Window(true)!=handle)throw new InvalidOperationException("Window changed");
             return image;

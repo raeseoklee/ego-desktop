@@ -18,6 +18,8 @@ if (args is ["--check"])
 ReportStore.Prune();
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.ClearProviders();
+// Keep the stdio transport quiet for polling clients. Diagnostics stay on stderr.
+builder.Logging.SetMinimumLevel(LogLevel.Warning);
 builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
 builder.Services.AddMcpServer().WithStdioServerTransport().WithTools<DesktopTools>();
 await builder.Build().RunAsync();
@@ -61,6 +63,7 @@ public sealed partial class DesktopTools
     [McpServerTool(Name = "session_start"), Description("Connect the hidden local child desktop. Windows may request authentication.")]
     public static async Task<string> Start(CancellationToken cancellationToken)
     {
+        DesktopPolicy.Load();
         if (Child() != 0) return Status();
         using var process=Process.Start(new ProcessStartInfo(Path.Combine(Bin,"EgoDesktop.exe"),"--background"){
             UseShellExecute=true, WindowStyle=ProcessWindowStyle.Hidden
@@ -93,7 +96,10 @@ public sealed partial class DesktopTools
     [McpServerTool(Name="session_check"), Description("Verify that a worker in the child session sees the requested pixel size without capturing a screen or sending input.")]
     public static async Task<string> Check(CancellationToken cancellationToken)
     {
-        var result=await RunWorker([new Step("measure")], cancellationToken);
+        if(!await Gate.WaitAsync(0,cancellationToken)) throw new InvalidOperationException("Busy");
+        CallToolResult result;
+        try { result=await RunWorker([new Step("measure")], cancellationToken); }
+        finally { Gate.Release(); }
         var expected=Resolution.Read("display-"+Resolution.HostId());
         if (result.IsError==true || result.Content[0] is not TextContentBlock t || !t.Text.Contains("pixels="+expected+";"))
             throw new InvalidOperationException("Child display check failed");

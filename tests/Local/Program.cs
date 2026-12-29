@@ -103,6 +103,55 @@ static class Local
         Check(up==3,"no release on blocked press");
     }
 
+    static void Mask()
+    {
+        var crop=new System.Drawing.Rectangle(120,30,160,90);
+        var first=PasswordMask.Region(crop,124.8,36.5,160.2,48.1);
+        var last=PasswordMask.Region(crop,266,96,322,150);
+        Check(first==new System.Drawing.Rectangle(0,2,45,21),"outward rounding and margin");
+        Check(last.Right==160 && last.Bottom==90,"clipped region");
+        Reject(()=>PasswordMask.Region(crop,5,5,5,10),"empty mask");
+        Reject(()=>PasswordMask.Region(crop,double.NaN,5,10,10),"non-finite mask");
+        using var image=new System.Drawing.Bitmap(160,90);
+        using(var g=System.Drawing.Graphics.FromImage(image)){
+            g.Clear(System.Drawing.Color.White);
+            PasswordMask.Apply(g,[first,last,PasswordMask.Region(crop,0,0,5,5)]);
+        }
+        using var stream=new MemoryStream();
+        image.Save(stream,System.Drawing.Imaging.ImageFormat.Png);
+        stream.Position=0;
+        using var decoded=new System.Drawing.Bitmap(stream);
+        for(int y=0;y<decoded.Height;y++)for(int x=0;x<decoded.Width;x++){
+            var expected=first.Contains(x,y)||last.Contains(x,y)?System.Drawing.Color.Black:System.Drawing.Color.White;
+            if(decoded.GetPixel(x,y).ToArgb()!=expected.ToArgb())throw new Exception("mask pixel mismatch");
+        }
+        Check(true,"PNG mask before and after motion");
+    }
+
+    static void Replay()
+    {
+        var field=new Selector(automationId:"editor");
+        Step[] steps=[new("launch",path:Environment.ProcessPath!,args:"private-argument"),
+            new("attach",pid:123456789),new("set_value",text:"private-value",selector:field),
+            new("assert_element",selector:field,state:"value",text:"private-value"),
+            new("press",key:"ControlKey+S"),new("snapshot",state:"private-unused")];
+        var json=JsonSerializer.Serialize(Template.Create("fixture",steps));
+        Check(!json.Contains("private-") && !json.Contains("123456789") && !json.Contains("ControlKey"),"saved fields");
+        var template=JsonSerializer.Deserialize<Template>(json)!;
+        ScenarioInput[] inputs=[new(5,"Enter"),new(2,"42"),new(3,"new"),new(1,"changed"),new(4,"new")];
+        var bound=template.Bind(inputs);
+        Step.ValidateBatch(bound,true);
+        Check(bound[0].args=="changed" && bound[1].pid==42 && bound[4].key=="Enter","rebind by index");
+        Check(bound[2].text=="new" && bound[3].text=="new" && bound[3].state=="value","assert rebinding");
+        Check(JsonSerializer.Serialize(template)==json,"immutable replay");
+        Reject(()=>template.Bind([..inputs,new(6,"unused")]),"unused input");
+        Reject(()=>template.Bind([..inputs,new(2,"43")]),"duplicate input");
+        Reject(()=>template.Bind(inputs[1..]),"missing input");
+        inputs[1]=new(2,"-1");
+        Reject(()=>Step.ValidateBatch(template.Bind(inputs),true),"invalid rebound PID");
+        Reject(()=>DesktopPolicy.Locked.CheckAll(bound),"changed policy");
+    }
+
     static void Cleanup(string root)
     {
         string Make(int age){
@@ -158,6 +207,8 @@ static class Local
         var folder=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"ego-local-"+Guid.NewGuid().ToString("N"))).FullName;
         Contract();
         Gestures();
+        Replay();
+        Mask();
         Cleanup(folder);
         if(args.Length==1)Layout(args[0],folder);
         Console.WriteLine($"PASS {passed} checks. Test files: {folder}");

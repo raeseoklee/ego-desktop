@@ -41,7 +41,7 @@ $scheduler=New-Object -ComObject Schedule.Service
 $scheduler.Connect()
 $tasks=$scheduler.GetFolder('\')
 $identity=[Security.Principal.WindowsIdentity]::GetCurrent().Name
-function Start-FixtureTask([string]$file,[string]$arguments,[string]$signal){
+function Start-FixtureTask([string]$file,[string]$arguments,[string]$signal,[string]$interrupt){
     Assert-FixtureIdle
     $taskName="EgoTest-$([guid]::NewGuid())"
     $definition=$scheduler.NewTask(0)
@@ -57,19 +57,33 @@ function Start-FixtureTask([string]$file,[string]$arguments,[string]$signal){
         $instance=$task.RunEx($null,4,$child,$null)
         $limit=[DateTime]::UtcNow.AddSeconds(20)
         while(!(Test-Path -LiteralPath $signal)){
+            if($interrupt -and (Test-Path "$folder\session-$child.active")){
+                switch($interrupt){
+                    'pause' {New-Item "$folder\session-$child.pause" -ItemType File | Out-Null}
+                    'cancel' {New-Item (Join-Path (Split-Path $signal) 'cancel') -ItemType File | Out-Null}
+                    'policy' {Save-FixturePolicy}
+                }
+                $interrupt=''
+            }
             if([DateTime]::UtcNow -gt $limit){$instance.Stop();throw "Timeout waiting for $signal"}
             Start-Sleep -Milliseconds 100
         }
     }finally{$tasks.DeleteTask($taskName,0)}
 }
-function Invoke-FixtureBatch([array]$actions,[string]$expected='ok'){
+function Invoke-FixtureBatch([array]$actions,[string]$expected='ok',[string]$interrupt){
     $run=[guid]::NewGuid().ToString()
     $dir=New-Item -ItemType Directory -Path "$folder\$run"
     $expectedError=$actions[-1].expected
     $actions[-1].Remove('expected')
     $steps=@(@{op='attach';pid=$target;path=$exe})+$actions
     ConvertTo-Json -InputObject $steps -Depth 6 |Set-Content "$dir\steps.json" -Encoding utf8
-    Start-FixtureTask "$folder\Worker.exe" "$child $parent $run" "$dir\done"
+    Start-FixtureTask "$folder\Worker.exe" "$child $parent $run" "$dir\done" $interrupt
+    if($interrupt -eq 'pause'){Remove-Item -LiteralPath "$folder\session-$child.pause"}
+    if(Test-Path "$folder\session-$child.active"){throw 'Worker did not release activity marker'}
+    $summary=Get-Content "$dir\summary.json" -Raw | ConvertFrom-Json
+    if($interrupt -and ($summary.outcome -ne 'STOP' -or 'snapshot' -in $summary.operations)){
+        throw "Unexpected continuation after $interrupt"
+    }
     $log=Get-Content "$dir\events.log" -Raw
     if($log -match 'SecretField|SYNTHETIC'){throw 'Password information in snapshot'}
     if((Get-Content "$dir\done") -ne $expected -or ($expected -eq 'failed' -and !$log.Contains($expectedError))){
@@ -99,6 +113,14 @@ try{
     Invoke-FixtureBatch @(@{op='find';selector=@{name='Submit'};expected='Ambiguous selector'}) 'failed'
     Invoke-FixtureBatch @(@{op='capture';expected='capture_window'}) 'failed'
     Invoke-FixtureBatch @(@{op='wait_for';selector=@{name='Missing'};ms=200;expected='timed out'}) 'failed'
+    foreach($case in @(
+        @{trigger='cancel';message='Cancelled'},
+        @{trigger='pause';message='Control requested by user'},
+        @{trigger='policy';message='Access settings changed'}
+    )){
+        Invoke-FixtureBatch @(@{op='wait';ms=3000},@{op='snapshot';expected=$case.message}) 'failed' $case.trigger
+        Write-Host "PASS interrupt $($case.trigger)"
+    }
     if(!$ReadOnly){
       Invoke-FixtureBatch @(
         @{op='set_value';selector=$editor;text='example'},

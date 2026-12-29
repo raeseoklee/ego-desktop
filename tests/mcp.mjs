@@ -8,7 +8,8 @@ import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 
 const source=process.env.EGO_TEST_BIN || join(import.meta.dirname,'..','bin');
-const offline=process.argv[2]==='--offline';
+const soak=process.argv[2]==='--soak';
+const offline=soak || process.argv[2]==='--offline';
 const bin=offline?mkdtempSync(join(tmpdir(),'ego-mcp-test-')):source;
 if(offline){
   const files=existsSync(join(source,'EgoDesktop.Mcp.dll'))?readdirSync(source):['EgoDesktop.Mcp.exe'];
@@ -17,7 +18,8 @@ if(offline){
       copyFileSync(join(source,file),join(bin,file));
   }
 }
-const server=spawn(join(bin,'EgoDesktop.Mcp.exe'),[],{windowsHide:true,stdio:['pipe','pipe','inherit']});
+if(soak)writeFileSync(join(bin,'access.json'),JSON.stringify({Mode:'Observe',Images:'Off',Recording:false,MaskPasswords:true,KeepDays:0,Apps:[]}));
+const server=spawn(join(bin,'EgoDesktop.Mcp.exe'),[],{windowsHide:true,stdio:['pipe','pipe',soak?'ignore':'inherit']});
 const lines=createInterface({input:server.stdout})[Symbol.asyncIterator]();
 let seq=0;
 async function rpc(method,params,notify=false){
@@ -34,7 +36,7 @@ async function rpc(method,params,notify=false){
   }
 }
 const tool=(name,args={})=>rpc('tools/call',{name,arguments:args});
-const timeout=setTimeout(()=>server.kill(),150000);
+const timeout=setTimeout(()=>server.kill(),soak?300000:150000);
 try {
   await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'ego-smoke',version:'1'}});
   await rpc('notifications/initialized',{},true);
@@ -44,13 +46,36 @@ try {
     'scenario_save','scenario_list','scenario_run','compare_runs']) {
     assert(list.tools.some(t=>t.name===name),`Missing MCP tool: ${name}`);
   }
-  if (offline) await contracts();
+  if (soak) await stress();
+  else if (offline) await contracts();
   else if (process.argv[2] !== '--discovery-only') await interactive();
 } finally {
   server.stdin.end();
   if(server.exitCode===null && server.signalCode===null)await once(server,'exit');
   clearTimeout(timeout);
   if(offline)rmSync(bin,{recursive:true,force:true,maxRetries:3});
+}
+
+async function stress(){
+  console.log('SOAK_PID='+server.pid);
+  const status=async()=>JSON.parse((await tool('session_status')).content[0].text);
+  assert.equal((await status()).control,'offline');
+  const steps=[{op:'attach',pid:123},{op:'snapshot'}];
+  const saved=JSON.parse((await tool('scenario_save',{title:'QA',steps})).content[0].text);
+  const start=performance.now();
+  const times=[];
+  for(let i=0;i<1200;i++){
+    const t=performance.now();
+    assert.equal((await status()).access,'Observe');
+    const view=JSON.parse((await tool('scenario_list',{id:saved.id})).content[0].text);
+    assert.equal(view.steps[0].pid,0);
+    assert.equal(view.requiredInputs[0].field,'pid');
+    times.push(performance.now()-t);
+    await new Promise(resolve=>setTimeout(resolve,75));
+  }
+  times.sort((a,b)=>a-b);
+  console.log(JSON.stringify({calls:times.length*2,elapsedMs:performance.now()-start,p95PairMs:times[Math.floor(times.length*.95)]}));
+  console.log('PASS offline soak');
 }
 
 async function contracts(){
@@ -96,6 +121,28 @@ async function contracts(){
   assert.equal(result.firstOperationDifference,2);
   assert.equal(result.outcomeChanged,true);
   assert.equal(result.durationDeltaMs,25);
+  if(process.argv[3]){
+    // Copy only result metadata from the dedicated child test, never screenshots or input.
+    const folder=process.argv[3];
+    const ids=readdirSync(folder).filter(id=>/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id));
+    const runs=ids.map(id=>{
+      mkdirSync(join(bin,id));
+      for(const file of ['done','summary.json'])copyFileSync(join(folder,id,file),join(bin,id,file));
+      return {id,summary:JSON.parse(readFileSync(join(bin,id,'summary.json'),'utf8'))};
+    });
+    const pass=runs.find(r=>r.summary.outcome==='PASS' && r.summary.operations[1]==='snapshot');
+    assert(pass,'Expected a successful fixture snapshot');
+    const stopped=runs.filter(r=>r.summary.outcome==='STOP');
+    assert(stopped.length>0,'Expected a blocked fixture operation');
+    for(const run of stopped){
+      const diff=await json('compare_runs',{baseline:pass.id,current:run.id});
+      assert.deepEqual(diff.baseline,pass.summary);
+      assert.deepEqual(diff.current,run.summary);
+      assert.equal(diff.outcomeChanged,true);
+      assert.equal(diff.durationDeltaMs,run.summary.durationMs-pass.summary.durationMs);
+    }
+    console.log('PASS child report comparisons',stopped.length);
+  }
   assert(!existsSync(join(bin,'host.pid')));
   console.log('PASS offline MCP contracts, policy checks, template redaction and comparison');
 }

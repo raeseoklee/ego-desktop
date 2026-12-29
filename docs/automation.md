@@ -48,4 +48,8 @@ dotnet run --project tests/Local -c Release -- src/Host/bin/Release/net10.0-wind
 .\tests\Package.ps1
 ```
 
+Run `.\tests\Soak.ps1 -Bin <published-directory>` in PowerShell 7 to sample a temporary MCP server during 2,400 read requests. The CSV under `artifacts/soak-*` reports cumulative CPU time, private memory, working set, handles and threads. This test excludes the host, live preview and recording.
+
+The child test simulates cancellation, a handoff request and a policy change inside its own test directory. To compare actual child test summaries, set `EGO_TEST_BIN` to the published directory and run `node tests/mcp.mjs --offline <fixture-directory>` with the folder printed by the child test. Only the completion markers and summaries are copied into the temporary MCP directory.
+
 On an idle connected test child desktop, run `.\tests\ChildFixture.ps1 -ReadOnly` to start a temporary test app and check inspection and denials. For input and a masked screenshot, use `.\tests\ChildFixture.ps1 -IncludePointer -IncludeWindowCapture` on a clean test desktop. Outputs under artifacts may contain screen content.
