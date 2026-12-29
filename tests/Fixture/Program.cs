@@ -39,7 +39,8 @@ class Fixture
             form.Activate();
             edit.Focus();
             var p=board.PointToScreen(new Point(50,70));
-            File.WriteAllText("fixture.ready",$"{Environment.ProcessId},{p.X},{p.Y}");
+            var secret=password.PointToScreen(new Point(password.Width/2,password.Height/2));
+            File.WriteAllText("fixture.ready",$"{Environment.ProcessId},{p.X},{p.Y},{secret.X-form.Left},{secret.Y-form.Top}");
             timer.Start();
         };
         Application.Run(form);

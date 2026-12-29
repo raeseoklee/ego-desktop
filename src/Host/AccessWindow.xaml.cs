@@ -11,6 +11,7 @@ partial class AccessWindow : Window
     public AccessWindow()
     {
         InitializeComponent();
+        Ui.WatchWorkArea(this);
         Loc.Apply(this);
         SourceInitialized+=delegate {Ui.Caption(this,Palette.Ground,Palette.Ink);};
         DesktopPolicy policy;

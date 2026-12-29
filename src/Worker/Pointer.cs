@@ -38,20 +38,17 @@ partial class Worker
                 return;
             case "drag":
                 if(Window(true)!=root)throw new Exception("Drag requires foreground");
-                int duration=s.ms==0?350:s.ms;
-                int count=Math.Clamp(duration/16,1,300);
-                Send(new Input{mouseFlags=Down});
-                try{
-                    for(int i=1;i<=count;i++){
-                        Thread.Sleep(duration*i/count-duration*(i-1)/count);
+                DragGesture.Run(p,end,s.ms,
+                    ()=>Send(new Input{mouseFlags=Down}),
+                    point=>{
                         if(Window(true)!=root)throw new Exception("Drag target changed");
-                        Move(new Point(p.X+(end.X-p.X)*i/count,p.Y+(end.Y-p.Y)*i/count),root);
-                    }
-                }finally{
-                    // A takeover must still release a button we already pressed.
-                    if(SendInput(1,[new Input{mouseFlags=Up}],Marshal.SizeOf<Input>())!=1)
-                        throw new Exception("Could not release the mouse button");
-                }
+                        Move(point,root);
+                    },
+                    ()=>{
+                        // Do not re-check the lease before releasing an already held button.
+                        if(SendInput(1,[new Input{mouseFlags=Up}],Marshal.SizeOf<Input>())!=1)
+                            throw new Exception("Could not release the mouse button");
+                    });
                 return;
             case "right_click":
                 Send(new Input{mouseFlags=RightDown},new Input{mouseFlags=RightUp});return;

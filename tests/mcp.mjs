@@ -2,7 +2,8 @@ import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,writeFileSync} from 'node:fs';
+import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
+import {once} from 'node:events';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 
@@ -10,7 +11,8 @@ const source=process.env.EGO_TEST_BIN || join(import.meta.dirname,'..','bin');
 const offline=process.argv[2]==='--offline';
 const bin=offline?mkdtempSync(join(tmpdir(),'ego-mcp-test-')):source;
 if(offline){
-  for(const file of readdirSync(source)){
+  const files=existsSync(join(source,'EgoDesktop.Mcp.dll'))?readdirSync(source):['EgoDesktop.Mcp.exe'];
+  for(const file of files){
     if(/^(EgoDesktop\.Mcp\.exe|.*\.dll|EgoDesktop\.Mcp\.(runtimeconfig|deps)\.json)$/i.test(file))
       copyFileSync(join(source,file),join(bin,file));
   }
@@ -44,7 +46,12 @@ try {
   }
   if (offline) await contracts();
   else if (process.argv[2] !== '--discovery-only') await interactive();
-} finally { clearTimeout(timeout);server.stdin.end(); }
+} finally {
+  server.stdin.end();
+  if(server.exitCode===null && server.signalCode===null)await once(server,'exit');
+  clearTimeout(timeout);
+  if(offline)rmSync(bin,{recursive:true,force:true,maxRetries:3});
+}
 
 async function contracts(){
   const json=async(name,args)=>JSON.parse((await tool(name,args)).content[0].text);

@@ -75,12 +75,20 @@ function Invoke-FixtureBatch([array]$actions,[string]$expected='ok'){
     if((Get-Content "$dir\done") -ne $expected -or ($expected -eq 'failed' -and !$log.Contains($expectedError))){
         throw "Unexpected fixture result. $log"
     }
+    if($expected -eq 'ok' -and $actions[-1].op -eq 'capture_window'){
+        Add-Type -AssemblyName System.Drawing
+        $image=[Drawing.Bitmap]::new("$dir\screen-1.png")
+        try{
+            if($image.GetPixel($maskX,$maskY).ToArgb() -ne [Drawing.Color]::Black.ToArgb()){throw 'Password field not masked'}
+            if($image.GetPixel($maskX,($maskY+180)).ToArgb() -eq [Drawing.Color]::Black.ToArgb()){throw 'Unexpected black capture'}
+        }finally{$image.Dispose()}
+    }
     Write-Host "PASS $($actions[-1].op) ($expected)"
     Start-Sleep -Milliseconds 250
 }
 try{
     Start-FixtureTask $exe "$child $parent" "$folder\fixture.ready"
-    $target,$x,$y=(Get-Content "$folder\fixture.ready").Split(',')|ForEach-Object {[int]$_}
+    $target,$x,$y,$maskX,$maskY=(Get-Content "$folder\fixture.ready").Split(',')|ForEach-Object {[int]$_}
     $editor=@{automationId='editor';controlType='Edit'}
     Invoke-FixtureBatch @(
         @{op='snapshot'},
@@ -109,6 +117,7 @@ try{
             @{op='drag';x=$x;y=$y;toX=($x+160);toY=($y+60);ms=450}
         )
         $seen=Get-Content "$folder\fixture.txt"
+        if($seen[-1] -ne 'up Left' -or $seen[-2] -ne 'drag'){throw 'Drag did not end with a release'}
         foreach($event in 'down Right','up Right','double','wheel -120','drag','up Left'){
             if($event -notin $seen){throw "Missing fixture event $event"}
         }

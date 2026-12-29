@@ -78,6 +78,7 @@
   "SceneDescription": "This PC {0}, agent desktop {1}{2}.",
   "Draft": ", pending",
   "Access": "Access & privacy",
+  "Releases": "View the latest release on GitHub",
   "AccessMode": "Agent access",
   "Full": "Full access",
   "Restricted": "Restricted",

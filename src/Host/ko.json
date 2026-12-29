@@ -78,6 +78,7 @@
   "SceneDescription": "이 PC {0}, 에이전트 화면 {1}{2}.",
   "Draft": ", 적용 전",
   "Access": "권한 및 개인정보",
+  "Releases": "GitHub에서 최신 버전 보기",
   "AccessMode": "에이전트 권한",
   "Full": "전체 허용",
   "Restricted": "제한 모드",

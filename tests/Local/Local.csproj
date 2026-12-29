@@ -9,5 +9,6 @@
     <Compile Remove="../../Lease.cs" />
     <Compile Include="../../src/Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
     <Compile Include="../../Resolution.cs" Link="Resolution.cs" />
+    <Compile Include="../../src/Worker/DragGesture.cs" Link="DragGesture.cs" />
   </ItemGroup>
 </Project>

@@ -51,7 +51,7 @@ partial class Home
             }
             LoadingBar.IsIndeterminate=false;
             var size=Resolution.Try(typed,out var draft)?draft:actual;
-            var bounds=System.Windows.Forms.Screen.PrimaryScreen?.Bounds;
+            var bounds=Ui.Monitor(this)?.Bounds;
             if(bounds is {Width:>0,Height:>0} screen)
                 Comparison.Show(new(screen.Width,screen.Height),size,size!=actual,waiting);
             return;

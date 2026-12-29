@@ -77,6 +77,20 @@ sealed record DesktopPolicy
         if(file==null || !Apps.Contains(ApprovedPath(file),StringComparer.OrdinalIgnoreCase))
             throw new UnauthorizedAccessException("App not approved in dashboard access settings");
     }
+    // Keep common editing/navigation chords. Reject shell modifiers and numeric aliases.
+    static bool EditingChord(string? chord)
+    {
+        if(string.IsNullOrWhiteSpace(chord))return false;
+        var parts=chord.ToUpperInvariant().Split('+');
+        if(parts.Length>3 || parts.Take(parts.Length-1).Any(k=>k is not ("CONTROLKEY" or "SHIFTKEY"))
+            || parts.Distinct().Count()!=parts.Length)return false;
+        var key=parts[^1];
+        if(key=="ESCAPE")return parts.Length==1;
+        return key is "BACK" or "DELETE" or "TAB" or "RETURN" or "ENTER" or "SPACE"
+            or "UP" or "DOWN" or "LEFT" or "RIGHT" or "HOME" or "END" or "PAGEUP" or "PAGEDOWN"
+            || (key.Length==1 && key[0] is >= 'A' and <= 'Z')
+            || (key.Length==2 && key[0]=='D' && char.IsAsciiDigit(key[1]));
+    }
     public void Check(Step step)
     {
         if(Mode==AccessMode.Observe && !step.ReadOnly)
@@ -86,6 +100,8 @@ sealed record DesktopPolicy
                 throw new UnauthorizedAccessException("Restricted mode blocks arguments and background launches");
             CheckApp(step.path);
         }
+        if(Mode==AccessMode.Restricted && step.op=="press" && !EditingChord(step.key))
+            throw new UnauthorizedAccessException("Restricted mode supports editing and navigation keys only");
         if(step.op=="record" && !Recording)throw new UnauthorizedAccessException("Recording disabled");
         if(Images==ImageScope.Off && step.op is "capture" or "capture_window" or "record")
             throw new UnauthorizedAccessException("Images disabled");

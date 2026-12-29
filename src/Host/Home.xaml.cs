@@ -27,6 +27,7 @@ partial class Home : Window
     public Home()
     {
         InitializeComponent();
+        Ui.WatchWorkArea(this);
         _=System.Threading.Tasks.Task.Run(ReportStore.Prune);
         ApplyLanguage();
         SourceInitialized+=delegate {Ui.Caption(this,Palette.Ground,Palette.Ink);};
@@ -211,6 +212,10 @@ partial class Home : Window
             Say(Loc.Text("PolicySaved"));
             _=System.Threading.Tasks.Task.Run(ReportStore.Prune);
         }
+    }
+    void OpenReleases(object sender,RoutedEventArgs e){
+        try{Process.Start(new ProcessStartInfo("https://github.com/raeseoklee/ego-desktop/releases/latest"){UseShellExecute=true});}
+        catch(System.ComponentModel.Win32Exception ex){Say(ex.Message);}
     }
     void Reports(object sender,RoutedEventArgs e){
         var file=ReportStore.Completed(AppContext.BaseDirectory)

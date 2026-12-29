@@ -51,6 +51,10 @@ static class Local
         Reject(()=>restricted.Check(launch),"interpreter");
         Reject(()=>observed.Check(launch),"observe launch");
         Reject(()=>restricted.Check(launch with {args="test"}),"restricted arguments");
+        foreach(var key in new[]{"LWin+R","Menu+Tab","91+R","ControlKey+Escape","ControlKey+ShiftKey+Escape","LWin, RWin"})
+            Reject(()=>restricted.Check(new("press",key:key)),"restricted shortcut "+key);
+        foreach(var key in new[]{"ControlKey+S","ShiftKey+Tab","Escape","Enter","ControlKey+ShiftKey+Left"})
+            restricted.Check(new("press",key:key));
         Reject(()=>restricted.CheckApp(null),"no process path");
         Reject(()=>restricted.Check(new("capture_window")),"capture off");
         Reject(()=>restricted.Check(new("record")),"record off");
@@ -72,6 +76,31 @@ static class Local
             }
         }
         Check(!Resolution.Try("4096x4096",out _),"pixel limit");
+        foreach(var area in new[]{new System.Drawing.Rectangle(-1920,0,1920,1040),
+            new System.Drawing.Rectangle(0,-1080,1080,1024),new System.Drawing.Rectangle(1600,40,800,480)}){
+            var fit=DisplayLayout.FitWorkArea(new System.Drawing.Rectangle(600,50,1000,615),area);
+            Check(area.Contains(fit),"monitor work area");
+            Check(DisplayLayout.FitWorkArea(fit,area)==fit,"stable window placement");
+        }
+    }
+
+    static void Gestures()
+    {
+        var start=new System.Drawing.Point(400,100);
+        var end=new System.Drawing.Point(1,600);
+        int down=0,up=0,elapsed=0;
+        var last=start;
+        DragGesture.Run(start,end,353,()=>down++,p=>last=p,()=>up++,ms=>elapsed+=ms);
+        Check(down==1 && up==1 && elapsed==353 && last==end,"drag endpoints");
+        Reject(()=>DragGesture.Run(start,end,500,()=>down++,p=>throw new InvalidOperationException("lost focus"),
+            ()=>up++,ms=>{}),"lost foreground");
+        Check(down==2 && up==2,"release on lost foreground");
+        try{
+            DragGesture.Run(start,end,500,()=>down++,p=>throw new OperationCanceledException(),()=>up++,ms=>{});
+        }catch(OperationCanceledException){}
+        Check(down==3 && up==3,"release during takeover");
+        Reject(()=>DragGesture.Run(start,end,100,()=>throw new InvalidOperationException(),p=>{},()=>up++,ms=>{}),"blocked down");
+        Check(up==3,"no release on blocked press");
     }
 
     static void Cleanup(string root)
@@ -128,6 +157,7 @@ static class Local
         RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
         var folder=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"ego-local-"+Guid.NewGuid().ToString("N"))).FullName;
         Contract();
+        Gestures();
         Cleanup(folder);
         if(args.Length==1)Layout(args[0],folder);
         Console.WriteLine($"PASS {passed} checks. Test files: {folder}");

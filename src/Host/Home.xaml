@@ -66,7 +66,13 @@
     </Grid>
    </Button>
    <DockPanel Grid.Row="3">
-    <TextBlock Name="Edition" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="12" Foreground="{x:Static c:Palette.Sub}"/>
+    <Button DockPanel.Dock="Right" VerticalAlignment="Center" Click="OpenReleases" Style="{StaticResource text}"
+            Padding="5,0" ToolTip="{DynamicResource Loc.Releases}" AutomationProperties.Name="{DynamicResource Loc.Releases}">
+     <StackPanel Orientation="Horizontal">
+      <TextBlock Name="Edition" FontSize="12" Foreground="{x:Static c:Palette.Sub}"/>
+      <Path Data="M2,9 L9,2 M2,2 H9 V9" VerticalAlignment="Center" Margin="5,0,0,0" Stroke="{x:Static c:Palette.Sub}" StrokeThickness="1.2"/>
+     </StackPanel>
+    </Button>
     <StackPanel Orientation="Horizontal">
      <Button Name="Primary" Padding="12,0" Click="Connect" Style="{StaticResource main}"/>
      <Button Name="Manual" Padding="12,0" Click="TakeOver" Style="{StaticResource main}" Content="{DynamicResource Loc.TakeOver}"/>
