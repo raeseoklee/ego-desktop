@@ -23,7 +23,8 @@ internal readonly record struct Resolution(int Width, int Height)
         try
         {
             using var p = System.Diagnostics.Process.GetProcessById(pid);
-            if (p.SessionId == System.Diagnostics.Process.GetCurrentProcess().SessionId &&
+            using var current = System.Diagnostics.Process.GetCurrentProcess();
+            if (p.SessionId == current.SessionId &&
                 string.Equals(p.MainModule?.FileName, FileAt("EgoDesktop.exe"), StringComparison.OrdinalIgnoreCase)) return pid;
         }
         catch (Exception) { }

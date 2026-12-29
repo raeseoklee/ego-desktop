@@ -25,21 +25,28 @@ sealed class ActivityGlow : FrameworkElement
     }
     static readonly Brush left=Fade(1,0),right=Fade(-1,0),top=Fade(0,1),bottom=Fade(0,-1);
 
+    bool pulsing;
     public ActivityGlow()
     {
         IsHitTestVisible=false;
-        IsVisibleChanged+=delegate {
-            if(!IsVisible || !SystemParameters.ClientAreaAnimation){
-                BeginAnimation(OpacityProperty,null);
-                return;
-            }
-            var pulse=new DoubleAnimation(.68,1,TimeSpan.FromSeconds(1.65)){
-                AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,
-                EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}
-            };
-            Timeline.SetDesiredFrameRate(pulse,20);
-            BeginAnimation(OpacityProperty,pulse);
+        IsVisibleChanged+=delegate {if(!IsVisible)SetMotion(false);};
+    }
+    public void SetMotion(bool enabled)
+    {
+        // A full layered RDP window is expensive to composite on every pulse.
+        enabled=enabled && IsVisible && SystemParameters.ClientAreaAnimation && !ActivityLight.OnBattery;
+        if(enabled==pulsing)return;
+        pulsing=enabled;
+        if(!enabled){
+            BeginAnimation(OpacityProperty,null);
+            return;
+        }
+        var pulse=new DoubleAnimation(.68,1,TimeSpan.FromSeconds(1.65)){
+            AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,
+            EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}
         };
+        Timeline.SetDesiredFrameRate(pulse,12);
+        BeginAnimation(OpacityProperty,pulse);
     }
     protected override void OnRender(DrawingContext dc)
     {
@@ -59,6 +66,8 @@ sealed class ViewerGlow : Window
     [DllImport("user32.dll")] static extern int SetWindowLongW(IntPtr hwnd,int index,int value);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int width,int height,uint flags);
     readonly IntPtr handle;
+    readonly ActivityGlow light=new();
+    public void RefreshMotion()=>light.SetMotion(Owner?.IsActive==true);
     public ViewerGlow(Window owner)
     {
         WindowStyle=WindowStyle.None;
@@ -70,7 +79,7 @@ sealed class ViewerGlow : Window
         Focusable=false;
         IsHitTestVisible=false;
         Owner=owner;
-        Content=new ActivityGlow();
+        Content=light;
         handle=new WindowInteropHelper(this).EnsureHandle();
         const int exStyle=-20,transparent=0x20,toolWindow=0x80,noActivate=0x08000000;
         SetWindowLongW(handle,exStyle,GetWindowLongW(handle,exStyle)|transparent|toolWindow|noActivate);
@@ -82,5 +91,6 @@ sealed class ViewerGlow : Window
         SetWindowPos(handle,IntPtr.Zero,(int)Math.Round(a.X),(int)Math.Round(a.Y),
             (int)Math.Round(b.X-a.X),(int)Math.Round(b.Y-a.Y),0x14);
         if(!IsVisible)Show();
+        RefreshMotion();
     }
 }

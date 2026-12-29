@@ -50,6 +50,8 @@ Run the x64 installer and open **Ego Desktop** from Start. Setup is per user and
 
 The **Enable child sessions** button requests Windows elevation only for the machine-wide child-session setting. Click **Start session**, then **Test connection** to verify the guest pixel dimensions without taking a screenshot. While the dashboard is open, it shows a read-only thumbnail of the child desktop. Click it for a larger view. Minimize or close the dashboard to stop the thumbnail. Closing the control panel leaves a running session available from the tray.
 
+The dashboard shows a progress bar while connecting and retries automatically if the first frame is delayed. It skips duplicate frames and refreshes the thumbnail less often on battery power, in the background or when the screen is still.
+
 Use the resolution picker or enter a size such as `1536x864`. The default is 1920×1080. The actual desktop can change while idle, so inspect the app again before using coordinates. **Fit to window** preserves aspect ratio. **Actual size (100%)** displays native pixels and may require scrolling. Resizing the preview alone never resizes the guest. Settings and local reports can remain after uninstall.
 
 Under **MCP server · stdio**, choose the format your client accepts. Use **Copy JSON** for `mcpServers` clients such as Claude Desktop, **Copy TOML** for `[mcp_servers.ego-desktop]`, or **Copy path** to set the command for a local stdio server with no arguments. Merge the entry with existing servers and restart the client.
@@ -140,4 +142,4 @@ Use `.\build.ps1 -Target Worker` or `.\build.ps1 -Target Mcp` for incremental de
 .\tests\Package.ps1
 ```
 
-Run the interactive tests before tagging. After main passes, push a new stable tag like `v0.2.2` at the tip of main matching the version in Directory.Build.props. The workflow validates the installer, attests its SHA-256 digest and **publishes the release automatically**. Ordinary builds do not upload installers. See [verification and dependency updates](SECURITY.md#release-verification).
+Run the interactive tests before tagging. After main passes, push a new stable tag like `v0.2.3` at the tip of main matching the version in Directory.Build.props. The workflow validates the installer, attests its SHA-256 digest and **publishes the release automatically**. Ordinary builds do not upload installers. See [verification and dependency updates](SECURITY.md#release-verification).

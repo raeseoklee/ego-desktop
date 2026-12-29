@@ -6,8 +6,6 @@ using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using Microsoft.Win32.SafeHandles;
 
 static class PreviewFeed
@@ -15,7 +13,11 @@ static class PreviewFeed
     [DllImport("kernel32.dll")] static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe,out int pid);
     [DllImport("wtsapi32.dll")] static extern bool WTSGetChildSessionId(out int id);
 
-    public static async Task Read(int child,Func<BitmapSource,Task> present,CancellationToken token)
+    // The buffer is borrowed until the presentation callback completes.
+    public readonly record struct Frame(int PixelWidth,int PixelHeight,byte[] Pixels);
+
+    public static async Task Read(int child,Func<Frame,Task> present,CancellationToken token,
+        Func<bool> active=null,Func<int> interval=null)
     {
         using var current=Process.GetCurrentProcess();
         bool TargetValid()=>child>0 && child!=current.SessionId && WTSGetChildSessionId(out int active) && active==child;
@@ -53,19 +55,31 @@ static class PreviewFeed
             if(worker.SessionId!=child || !string.Equals(worker.MainModule?.FileName,exe,StringComparison.OrdinalIgnoreCase))return;
             connected=true;
             byte[] request={1},header=new byte[8],pixels=new byte[960*600*4];
+            int unchanged=0;
+            bool received=false;
             while(!token.IsCancellationRequested && TargetValid()){
                 timeout.CancelAfter(3000);
                 await pipe.WriteAsync(request,timeout.Token);
                 await pipe.ReadExactlyAsync(header,timeout.Token);
                 int w=BitConverter.ToInt32(header),h=BitConverter.ToInt32(header,4);
-                if(w is <1 or >960 || h is <1 or >600)return;
-                await pipe.ReadExactlyAsync(pixels.AsMemory(0,w*h*4),timeout.Token);
-                timeout.CancelAfter(Timeout.Infinite);
-                if(!TargetValid())return;
-                var frame=BitmapSource.Create(w,h,96,96,PixelFormats.Bgr32,null,pixels,w*4);
-                frame.Freeze();
-                await present(frame);
-                await Task.Delay(250,token);
+                bool same=w==0 && h==0 && received;
+                if(same){
+                    timeout.CancelAfter(Timeout.Infinite);
+                    unchanged=Math.Min(unchanged+1,5);
+                }else{
+                    if(w is <1 or >960 || h is <1 or >600)return;
+                    await pipe.ReadExactlyAsync(pixels.AsMemory(0,w*h*4),timeout.Token);
+                    timeout.CancelAfter(Timeout.Infinite);
+                    if(!TargetValid())return;
+                    received=true;
+                    unchanged=0;
+                    await present(new Frame(w,h,pixels));
+                }
+                int minimum=interval?.Invoke()??250;
+                int delay=unchanged<2?minimum:unchanged<5?500:1500;
+                await Task.Delay(minimum,token);
+                for(int elapsed=minimum;elapsed<delay && active?.Invoke()!=true;elapsed+=250)
+                    await Task.Delay(250,token);
             }
         }finally{
             pipe.Dispose();

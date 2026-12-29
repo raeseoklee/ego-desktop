@@ -102,6 +102,7 @@ partial class Host : Window
                     if (child != 0 && File.Exists(preview)) { File.Delete(preview); ShowDesktop(manual!=null); }
                     if(++languageTicks>=6){
                         languageTicks=0;
+                        if(working && IsVisible)glow?.RefreshMotion();
                         if(Loc.Refresh()){
                             Loc.Apply(this);
                             PaintBar(manual!=null);

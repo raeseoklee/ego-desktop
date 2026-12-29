@@ -17,7 +17,7 @@ For sensitive reports, contact the maintainer privately before posting technical
 Starting with the first stable tag after v0.2.1, verify the Windows installer with the GitHub CLI before running it. Replace the example version with the one you downloaded.
 
 ```powershell
-$version = '0.2.2'
+$version = '0.2.3'
 $file = "EgoDesktop-$version-win-x64.exe"
 gh attestation verify $file --repo raeseoklee/ego-desktop --signer-workflow raeseoklee/ego-desktop/.github/workflows/windows.yml --source-ref "refs/tags/v$version" --deny-self-hosted-runners
 if ($LASTEXITCODE) { throw 'Provenance verification failed' }

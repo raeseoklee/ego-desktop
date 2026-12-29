@@ -5,6 +5,9 @@ using System.Windows.Media.Animation;
 
 static class ActivityLight
 {
+    public static bool OnBattery=>System.Windows.Forms.SystemInformation.PowerStatus.PowerLineStatus==
+        System.Windows.Forms.PowerLineStatus.Offline;
+
     // Animate the brush, leaving the layout and the RDP surface untouched.
     public static Brush Create(bool animate)
     {
@@ -25,7 +28,7 @@ static class ActivityLight
             var shift=new TranslateTransform();
             brush.RelativeTransform=shift;
             var sweep=new DoubleAnimation(0,1,TimeSpan.FromSeconds(2.6)){RepeatBehavior=RepeatBehavior.Forever};
-            Timeline.SetDesiredFrameRate(sweep,30);
+            Timeline.SetDesiredFrameRate(sweep,OnBattery?10:20);
             shift.BeginAnimation(TranslateTransform.XProperty,sweep);
         }
         return brush;

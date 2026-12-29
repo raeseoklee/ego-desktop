@@ -72,6 +72,7 @@
   "LanguageError": "Couldn’t save the language preference.",
   "Expand": "Expand",
   "Loading": "Loading preview…",
+  "Retrying": "The preview is taking longer than usual. Retrying…",
   "Unavailable": "Preview unavailable",
   "Local": "This PC",
   "SceneDescription": "This PC {0}, agent desktop {1}{2}.",

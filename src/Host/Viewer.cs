@@ -9,6 +9,7 @@ using System.Windows.Threading;
 partial class Host
 {
     Resolution desktop=Resolution.Read("resolution.txt");
+    Resolution? published;
     readonly Grid stage=new() { Background=Palette.Stage,ClipToBounds=true };
     readonly TextBlock explain=new(),metrics=new();
     readonly Button zoom=new(),settings=new();
@@ -28,7 +29,7 @@ partial class Host
     void UpdateLight()
     {
         frame.BorderBrush=manual!=null?Palette.You:
-            working && IsVisible && WindowState!=WindowState.Minimized?ActivityLight.Create(true):Palette.Stage;
+            working && IsVisible && WindowState!=WindowState.Minimized?ActivityLight.Create(IsActive):Palette.Stage;
         PositionGlow();
     }
     void PositionGlow()
@@ -85,6 +86,8 @@ partial class Host
         bar.Child=strip;
         IsVisibleChanged+=delegate {UpdateLight();};
         StateChanged+=delegate {UpdateLight();};
+        Activated+=delegate {if(working)UpdateLight();};
+        Deactivated+=delegate {if(working)UpdateLight();};
         PaintBar(false);
     }
     // The whole bar shows who is driving.
@@ -159,7 +162,10 @@ partial class Host
     {
         if(child<=0 || !rdp.IsConnected) return;
         string state="display-"+Environment.ProcessId;
-        if(!File.Exists(state) || File.ReadAllText(state)!=desktop.ToString()) desktop.Save(state);
+        if(published!=desktop || !File.Exists(state)){
+            desktop.Save(state);
+            published=desktop;
+        }
         if (resizing!=null)
         {
             if(desktop==requested || --resizeTicks<=0)

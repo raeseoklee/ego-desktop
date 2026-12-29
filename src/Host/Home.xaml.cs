@@ -19,6 +19,7 @@ partial class Home : Window
     int hostId,child;
     bool enabled,online,manual,waiting,working;
     DateTime started;
+    long launchDeadline;
     Resolution? pending,lastSize;
     Resolution actual=Resolution.Default;
     string said,beforeManual;
@@ -39,7 +40,12 @@ partial class Home : Window
         timer.Tick+=delegate {Refresh();};
         Refresh(); timer.Start();
         IsVisibleChanged+=delegate {SyncFeed();};
-        StateChanged+=delegate {SyncFeed();};
+        StateChanged+=delegate {
+            if(WindowState==WindowState.Minimized){
+                StopFeed();
+                Draw(Sizes.Text);
+            }else Refresh();
+        };
         Viewport.SizeChanged+=delegate {
             var area=new Rect(Viewport.RenderSize);
             Viewport.Clip=new System.Windows.Media.RectangleGeometry(area,7,7);
@@ -101,14 +107,20 @@ partial class Home : Window
     {
         try {
             if(File.Exists("home.show")){File.Delete("home.show");WindowState=WindowState.Normal;Activate();}
+            if(WindowState==WindowState.Minimized)return;
             enabled=WTSIsChildSessionsEnabled(out bool on) && on;
             int previous=hostId;
             hostId=Resolution.HostId();
             online=hostId>0 && File.Exists("display-"+hostId) && WTSGetChildSessionId(out child) && child>0;
+            if(online && said==Loc.Text("Pending"))Say(Loc.Text("Trust"));
             manual=online && File.Exists($"session-{child}.pause");
             working=online && !manual && Lease.IsWorking(child);
-            if(previous!=0 && hostId==0 && waiting) Say(Loc.Text("Failed"));
-            waiting=hostId>0&&!online;
+            if(hostId!=0)launchDeadline=0;
+            if(hostId==0 && waiting && (previous!=0 || launchDeadline!=0 && Environment.TickCount64>=launchDeadline)){
+                launchDeadline=0;
+                Say(Loc.Text("Failed"));
+            }
+            waiting=!online && (hostId>0 || launchDeadline!=0);
             actual=Resolution.Read(online?"display-"+hostId:"resolution.txt");
             if(!Sizes.IsKeyboardFocusWithin && !Sizes.IsDropDownOpen && !pending.HasValue && lastSize!=actual)
             {
@@ -132,7 +144,8 @@ partial class Home : Window
             } else if(online) OpenPreview(sender,e);
             else {
                 if(!SaveSize())return;
-                Process.Start(new ProcessStartInfo(Environment.ProcessPath,"--background"){UseShellExecute=false});
+                using var launched=Process.Start(new ProcessStartInfo(Environment.ProcessPath,"--background"){UseShellExecute=false});
+                launchDeadline=Environment.TickCount64+10000;
                 Say(Loc.Text("Pending"));
             }
             Refresh();

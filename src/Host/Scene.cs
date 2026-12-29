@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 partial class Home
 {
@@ -13,8 +14,21 @@ partial class Home
     (int Host,int Child,Resolution Size) source;
     Task pendingFeeds=Task.CompletedTask;
     (bool Active,bool Manual,bool Animate)? appearance;
-    long nextAttempt;
-    bool unavailable;
+    long nextAttempt,loadingSince;
+    int failures;
+    volatile bool busy;
+    volatile int frameInterval=250;
+
+    void ShowLoading()
+    {
+        bool empty=Miniature.Source==null;
+        bool delayed=failures>0 && Environment.TickCount64-loadingSince>=20000;
+        FrameStatus.Text=Loc.Text(waiting?"Connecting":delayed?"Retrying":"Loading");
+        EmptyFrame.Visibility=empty?Visibility.Visible:Visibility.Collapsed;
+        LoadingBar.Visibility=empty && !delayed?Visibility.Visible:Visibility.Collapsed;
+        LoadingBar.IsIndeterminate=empty && !delayed && IsVisible && WindowState!=WindowState.Minimized
+            && SystemParameters.ClientAreaAnimation;
+    }
 
     void OpenPreview(object sender,RoutedEventArgs e)
     {
@@ -25,29 +39,38 @@ partial class Home
 
     void Draw(string typed)
     {
-        Comparison.Visibility=online?Visibility.Collapsed:Visibility.Visible;
-        Screens.Visibility=online?Visibility.Visible:Visibility.Collapsed;
-        if(!online){
+        Comparison.Visibility=online || waiting?Visibility.Collapsed:Visibility.Visible;
+        Screens.Visibility=online || waiting?Visibility.Visible:Visibility.Collapsed;
+        Screens.IsEnabled=online;
+        ExpandLabel.Visibility=online?Visibility.Visible:Visibility.Collapsed;
+        if(!online && !waiting){
+            if(appearance!=null){
+                appearance=null;
+                Screens.BorderBrush=Palette.Line;
+                MiniGlow.Visibility=Visibility.Collapsed;
+            }
+            LoadingBar.IsIndeterminate=false;
             var size=Resolution.Try(typed,out var draft)?draft:actual;
             var bounds=System.Windows.Forms.Screen.PrimaryScreen?.Bounds;
             if(bounds is {Width:>0,Height:>0} screen)
                 Comparison.Show(new(screen.Width,screen.Height),size,size!=actual,waiting);
             return;
         }
-        bool animate=IsVisible && WindowState!=WindowState.Minimized && SystemParameters.ClientAreaAnimation;
+        bool animate=IsActive && IsVisible && WindowState!=WindowState.Minimized && SystemParameters.ClientAreaAnimation;
         var next=(working,manual,animate);
         if(appearance!=next){
             appearance=next;
             Screens.BorderBrush=manual?Palette.You:working?ActivityLight.Create(animate):Palette.Line;
             MiniGlow.Visibility=working && !manual && !SystemParameters.HighContrast?Visibility.Visible:Visibility.Collapsed;
             FrameDot.Fill=manual?Palette.You:Palette.Agent;
-            Screens.Cursor=Cursors.Hand;
         }
+        Screens.Cursor=waiting?Cursors.Wait:Cursors.Hand;
+        if(working)MiniGlow.SetMotion(animate);
         FrameSize.Text=$"{actual.Width} × {actual.Height}";
         ExpandText.Text=Loc.Text(manual?"ShowControl":"Expand");
-        FrameStatus.Text=Loc.Text(unavailable?"Unavailable":"Loading");
-        AutomationProperties.SetName(Screens,$"{Loc.Text("Remote")} {FrameSize.Text}. "+ExpandText.Text);
-        Screens.ToolTip=ExpandText.Text;
+        ShowLoading();
+        AutomationProperties.SetName(Screens,$"{Loc.Text("Remote")} {FrameSize.Text}. "+(waiting?FrameStatus.Text:ExpandText.Text));
+        Screens.ToolTip=online?ExpandText.Text:null;
     }
 
     void StopFeed()
@@ -57,12 +80,15 @@ partial class Home
         source=default;
         Miniature.Source=null;
         EmptyFrame.Visibility=Visibility.Visible;
-        unavailable=false;
+        LoadingBar.IsIndeterminate=false;
+        failures=0;
         nextAttempt=0;
     }
 
     void SyncFeed()
     {
+        busy=working || manual;
+        frameInterval=!IsActive?1000:ActivityLight.OnBattery?500:250;
         if(!online || !IsVisible || WindowState==WindowState.Minimized || child<=0){
             if(source!=default)StopFeed();
             return;
@@ -70,6 +96,7 @@ partial class Home
         if(source!=(hostId,child,actual)){
             StopFeed();
             source=(hostId,child,actual);
+            loadingSince=Environment.TickCount64;
         }
         if(feed!=null || Environment.TickCount64<nextAttempt)return;
         feed=new CancellationTokenSource();
@@ -83,21 +110,27 @@ partial class Home
         try {
             await Task.Run(()=>PreviewFeed.Read(id,frame=>Dispatcher.InvokeAsync(()=>{
                 if(feed!=owner || !IsVisible || WindowState==WindowState.Minimized)return;
-                Miniature.Source=frame;
-                EmptyFrame.Visibility=Visibility.Collapsed;
-                unavailable=false;
-            },System.Windows.Threading.DispatcherPriority.Background,token).Task,token),token);
+                int w=frame.PixelWidth,h=frame.PixelHeight;
+                if(Miniature.Source is not WriteableBitmap bitmap || bitmap.PixelWidth!=w || bitmap.PixelHeight!=h){
+                    bitmap=new WriteableBitmap(w,h,96,96,PixelFormats.Bgr32,null);
+                    Miniature.Source=bitmap;
+                    failures=0;
+                    ShowLoading();
+                }
+                bitmap.WritePixels(new Int32Rect(0,0,w,h),frame.Pixels,w*4,0);
+            },System.Windows.Threading.DispatcherPriority.Background,token).Task,token,
+                ()=>busy,()=>frameInterval),token);
         } catch(OperationCanceledException) {}
           catch(Exception ex){System.Diagnostics.Trace.WriteLine("Preview unavailable: "+ex.GetType().Name);}
         finally {
             owner.Dispose();
             if(feed==owner){
                 feed=null;
+                if(Miniature.Source!=null)loadingSince=Environment.TickCount64;
                 Miniature.Source=null;
-                EmptyFrame.Visibility=Visibility.Visible;
-                unavailable=true;
-                FrameStatus.Text=Loc.Text("Unavailable");
-                nextAttempt=Environment.TickCount64+10000;
+                failures=Math.Min(5,failures+1);
+                nextAttempt=Environment.TickCount64+Math.Min(10000,750<<(failures-1));
+                ShowLoading();
             }
         }
     }
