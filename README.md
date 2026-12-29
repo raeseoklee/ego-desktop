@@ -25,9 +25,9 @@ The labels remain visible with Windows animations disabled. High contrast mode o
 <details>
 <summary>Compare resolutions before connecting</summary>
 
-The dashboard draws your primary display and the requested agent desktop at the same scale. Change the resolution to see how they compare. Once connected, the diagram switches to a live preview.
+The dashboard draws the monitor containing the dashboard and the requested agent desktop at the same scale. Change the resolution to see how they compare. Once connected, the diagram switches to a live preview.
 
-![Primary display and agent desktop drawn to scale](docs/media/comparison.png)
+![Dashboard monitor and agent desktop drawn to scale](docs/media/comparison.png)
 
 </details>
 
@@ -81,7 +81,15 @@ The host starts hidden. Double-click its notification area icon for a read-only 
 )
 ```
 
-Start each batch with launch (absolute executable path, optional args) or attach (child PID). Use the resulting UI tree and a fresh screenshot to choose coordinates. Additional operations include maximize, minimize, click (x, y in child screen pixels), type (text), press (WinForms key names such as ControlKey+S), wait (ms), and capture. Keyboard input and capture require foreground ownership. Click checks the window at the target point. Single-instance apps, launchers that exit immediately, elevated dialogs and apps with incomplete UIA support may require different workflows.
+Begin each batch with `launch` (absolute path) or `attach` (child PID). Inspect the UI with `snapshot`. Use a unique selector for clicks and assertions or use child-screen pixels for pointer actions. Elevated windows, single-instance launchers and apps with incomplete UI Automation support may require different workflows.
+
+## Access and automation
+
+Before connecting an agent, open **Access & privacy**. The compatibility default is **Full access**, including arbitrary launches with arguments and desktop capture. For testing, choose **Restricted** and approve only trusted programs. **Observe only** limits inspection to approved running apps. Both desktops share your Windows account.
+
+![Observe only with images disabled](docs/media/access.png)
+
+See the [automation guide](docs/automation.md) for mouse actions, element selectors, recording limits, scenario replay and run comparisons. Click the dashboard version to check GitHub Releases manually.
 
 ## Connect an MCP client
 
@@ -119,9 +127,9 @@ Ego Desktop is available under the [MIT License](LICENSE). See [third-party noti
 
 ## CS evidence
 
-Choose **Preview** from the host tray menu or run `.\Run.ps1 -Preview` to view the child desktop with input disabled. Use **Take over** for manual input. The preview is opt-in.
+Choose **Preview** from the host tray menu or run `.\Run.ps1 -Preview` to view the child desktop with input disabled. Use **Take over** for manual input. The small preview appears automatically while the connected dashboard is visible.
 
-Add `{"op":"record"}` after focusing the target and `{"op":"stop_record"}` before closing or switching apps. Recording samples the primary desktop at action boundaries and during waits, at most four frames per second and 240 frames per batch. A long blocking action can leave gaps. This is a silent sequence of JPEG frames with timed playback and seeking in **report.html**. No codec or web server is required. Keep the report beside its frames.
+Add `{"op":"record"}` after focusing the target and `{"op":"stop_record"}` before closing or switching apps. Recording samples the configured window or desktop at action boundaries and during waits, at most four frames per second and 240 frames per batch. A long blocking action can leave gaps. This is a silent sequence of JPEG frames with timed playback and seeking in **report.html**. No codec or web server is required. Keep the report beside its frames.
 
 Each completed worker batch writes an outcome, elapsed times, attempted actions and failure details to its run directory. A timeout or process crash may leave only partial logs. The report omits typed text and launch arguments. Images and UIA logs are sensitive. Review evidence before sharing.
 

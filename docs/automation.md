@@ -1,0 +1,51 @@
+# Automate a Windows app
+
+**English** | [한국어](automation.ko.md) · [Setup](../README.md)
+
+## Choose access first
+
+Open **Access & privacy** in the dashboard. Settings apply to this installation. Check `session_status` for `access`, `images`, `recording` and `maskPasswords`. MCP cannot edit these settings. A settings change or **Take over** interrupts work at the next checkpoint. Earlier actions remain in effect.
+
+- **Full access** applies when access.json is missing, including first use. It permits arbitrary program launches with arguments. Desktop capture and recording are available on request.
+- **Restricted** checks approved local executable paths for launch and attachment, rejects arguments, linked paths and common command hosts. For `press`, use letters, D0–D9, navigation or editing keys with optional ControlKey and ShiftKey, or Escape alone. Only approve trusted files in protected locations. An approved application may still open other programs or files.
+- **Observe only** requires an approved running app. It blocks launches, input and MCP resizing. Disable images to limit output to structured data. UI labels can still reveal information.
+
+Both desktops share your account. For untrusted code, use a dedicated test VM with dummy data. See [privacy](../PRIVACY.md) before sending results to a model.
+
+## Run and verify
+
+Call `desktop_run` with 1–64 steps. Begin with `launch` (absolute path) or `attach` (current child PID). The example uses the test fixture's controls. Substitute a real PID and IDs from `snapshot` before running. The target must be in the foreground for changes to elements. A batch has a 50-second worker timeout.
+
+```json
+{
+  "steps": [
+    {"op":"attach","pid":1234},
+    {"op":"wait_for","selector":{"automationId":"editor","controlType":"Edit"},"state":"enabled","ms":3000},
+    {"op":"set_value","selector":{"automationId":"editor"},"text":"example"},
+    {"op":"invoke","selector":{"automationId":"submit"}},
+    {"op":"assert_element","selector":{"name":"Passed"}}
+  ]
+}
+```
+
+- `snapshot` logs up to 512 elements. `find` takes an exact automationId or name. Add controlType such as Edit or ControlType.Edit to narrow the match. Ambiguous matches fail. Offscreen and password controls are skipped. An absent element may simply be inaccessible to UI Automation.
+- Use `click` with a selector or x and y. `invoke` and `set_value` require the corresponding UI Automation patterns. `assert_element` checks immediately. `wait_for` defaults to 5000 ms, up to 30000. States are visible, absent, enabled, disabled, checked, unchecked or value with text.
+- `move`, `right_click`, `double_click`, `scroll` and `drag` take x and y in child-screen pixels. Scroll delta is signed wheel notches (1–120 up, negative down). Drag to toX and toY inside the same foreground window, 350 ms by default, up to 5000 ms.
+- Other steps include maximize, minimize, restore, type (text), press (key), wait (ms), capture_window, capture, record and stop_record. Whole-screen capture requires desktop access. Window capture crops screen pixels and can include overlapping windows. Optional masking only covers detected password fields. Retention of 0 days disables automatic cleanup. Cleanup targets completed reports and their generated files only.
+
+## Save and replay
+
+1. Call `scenario_save` with a title and the same steps. Saving does not run them. Titles, paths, selectors and coordinates persist in the local scenarios directory. Avoid sensitive labels. Remove unwanted template JSON files there separately.
+2. Call `scenario_list` with the returned id to review steps and requiredInputs. Re-enter PIDs, launch arguments, keys and text on each run. For the example, call `scenario_run` with that id and `"inputs":[{"step":1,"value":"1234"},{"step":3,"value":"example"}]`. Step numbers start at 1. Current permissions apply.
+3. Use two runId values as baseline and current in `compare_runs`. It compares outcomes, attempted operations, failed steps, duration and frame counts in summary.json. Inspect report.html for visual differences. Matching operations alone do not verify UI results. Include assertions.
+
+## Developer checks
+
+```powershell
+dotnet build src/Host -c Release
+dotnet run --project tests/Local -c Release -- src/Host/bin/Release/net10.0-windows/EgoDesktop.dll
+.\installer\Build.ps1
+.\tests\Package.ps1
+```
+
+On an idle connected test child desktop, run `.\tests\ChildFixture.ps1 -ReadOnly` to start a temporary test app and check inspection and denials. For input and a masked screenshot, use `.\tests\ChildFixture.ps1 -IncludePointer -IncludeWindowCapture` on a clean test desktop. Outputs under artifacts may contain screen content.

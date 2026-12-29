@@ -22,7 +22,10 @@ The default installation folder is `%LOCALAPPDATA%\Programs\Ego Desktop`. Source
 | Language, resolution, host log and session files | Restore preferences, coordinate control and diagnose connections. Some files persist after exit. |
 | Task and step files | A temporary Windows scheduled task runs a batch in the child session. The MCP server writes the commands to a run folder, including typed text and launch arguments, and attempts to remove the task and input file after the run. A crash can leave them behind. |
 | Run folders | Logs, UI labels, paths, process IDs, errors and reports can remain beside the executables. Reports omit typed text and launch arguments from the action list. Visible text and screenshots can still contain them. |
-| Images and recordings | Capture requests save PNGs. Recording requests save silent JPEG frames of the primary child screen and a local HTML report. Files remain until removed. |
+| Images and recordings | Allowed requests save PNGs or silent JPEG frames of the selected area. Window mode crops the visible screen. Overlapping windows can appear. Optional masking covers UI Automation password fields detected in that window. It cannot identify all sensitive content. |
+| Access and privacy | `access.json` contains the chosen permissions, approved app paths and retention period. These settings apply to this installation. They do not hide the live preview or filter UI labels. |
+| Saved scenarios | `scenarios` stores local templates when requested. Titles, paths, selectors, coordinates and actions can identify data. Replays require fresh PIDs, input text, key combinations and arguments. Treat templates as sensitive and remove unwanted JSON files manually. |
+| Reports | Completed runs include an HTML report and a JSON summary. The default retention period of zero keeps reports. A positive number removes older completed runs when opening the dashboard, starting MCP or saving settings. **Delete reports** removes completed reports, logs and media in this installation. Partial runs and templates require separate cleanup. |
 
 ## Control and removal
 
