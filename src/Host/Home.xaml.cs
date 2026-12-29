@@ -27,6 +27,7 @@ partial class Home : Window
     public Home()
     {
         InitializeComponent();
+        _=System.Threading.Tasks.Task.Run(ReportStore.Prune);
         ApplyLanguage();
         SourceInitialized+=delegate {Ui.Caption(this,Palette.Ground,Palette.Ink);};
         Edition.Text=typeof(Home).Assembly.GetName().Version.ToString(3);
@@ -64,6 +65,7 @@ partial class Home : Window
     {
         Loc.Apply(this);
         SwitchLanguage.Content=Loc.IsKorean?"English":"한국어";
+        ShowPolicy();
     }
     void ChangeLanguage(object sender,RoutedEventArgs e)
     {
@@ -197,9 +199,22 @@ partial class Home : Window
         } catch(Exception ex){Say(ex.Message);}
         finally {CheckButton.IsEnabled=true;}
     }
+    void ShowPolicy(){
+        try{Permissions.Tag=Loc.Text(DesktopPolicy.Load().Mode.ToString());}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException){
+            Permissions.Tag=Loc.Text("PolicyInvalid");
+        }
+    }
+    void Access(object sender,RoutedEventArgs e){
+        if(new AccessWindow{Owner=this}.ShowDialog()==true){
+            ShowPolicy();
+            Say(Loc.Text("PolicySaved"));
+            _=System.Threading.Tasks.Task.Run(ReportStore.Prune);
+        }
+    }
     void Reports(object sender,RoutedEventArgs e){
-        var file=Directory.EnumerateDirectories(AppContext.BaseDirectory).Where(d=>Guid.TryParse(Path.GetFileName(d),out _))
-            .Select(d=>Path.Combine(d,"report.html")).Where(File.Exists).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+        var file=ReportStore.Completed(AppContext.BaseDirectory)
+            .Select(d=>Path.Combine(d.FullName,"report.html")).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
         if(file==null){Say(Loc.Text("NoReport"));return;}
         Process.Start(new ProcessStartInfo(file){UseShellExecute=true});
     }

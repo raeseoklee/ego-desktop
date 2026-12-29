@@ -15,6 +15,7 @@ if (args is ["--check"])
     catch(Exception e){ Console.Error.WriteLine(e.Message); Environment.ExitCode=1; }
     return;
 }
+ReportStore.Prune();
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);

@@ -103,6 +103,7 @@
        <Button Grid.Column="4" Click="CopyPath" Style="{StaticResource soft}" Padding="3,0" Content="{DynamicResource Loc.CopyPath}" ToolTip="EgoDesktop.Mcp.exe"/>
       </Grid>
       <Button Name="CheckButton" Click="Check" Style="{StaticResource row}" Content="{DynamicResource Loc.Test}" Tag="{DynamicResource Loc.TestHint}"/>
+      <Button Name="Permissions" Click="Access" Style="{StaticResource row}" Content="{DynamicResource Loc.Access}"/>
       <Button Click="Reports" Style="{StaticResource row}" Content="{DynamicResource Loc.Report}" Tag="{DynamicResource Loc.ReportHint}"/>
      </StackPanel>
     </ScrollViewer>

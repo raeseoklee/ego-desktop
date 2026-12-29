@@ -10,6 +10,7 @@
   <ItemGroup><EmbeddedResource Include="..\..\assets\EgoDesktop.Manual.ico" LogicalName="Manual.ico" /></ItemGroup>
   <ItemGroup><Compile Include="..\..\Resolution.cs" Link="Resolution.cs" /></ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
     <EmbeddedResource Include="en.json;ko.json" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="../../Lease.cs" />
+    <Compile Include="../../src/Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Compile Include="../../Resolution.cs" Link="Resolution.cs" />
+  </ItemGroup>
+</Project>
