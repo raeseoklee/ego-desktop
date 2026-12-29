@@ -14,4 +14,7 @@
   <ItemGroup Condition="'$(MSBuildProjectName)' != 'Mcp'">
     <Compile Include="$(MSBuildThisFileDirectory)Lease.cs" Link="Lease.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Host' Or '$(MSBuildProjectName)' == 'Worker' Or '$(MSBuildProjectName)' == 'Mcp'">
+    <Compile Include="$(MSBuildThisFileDirectory)src\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

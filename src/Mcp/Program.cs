@@ -21,11 +21,8 @@ builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
 builder.Services.AddMcpServer().WithStdioServerTransport().WithTools<DesktopTools>();
 await builder.Build().RunAsync();
 
-public record Step(string op, string? path = null, string? args = null, int pid = 0,
-    int x = 0, int y = 0, string? text = null, string? key = null, int ms = 0);
-
 [McpServerToolType]
-public sealed class DesktopTools
+public sealed partial class DesktopTools
 {
     private static readonly string Bin = AppContext.BaseDirectory;
     private static readonly int Parent = Process.GetCurrentProcess().SessionId;
@@ -49,8 +46,10 @@ public sealed class DesktopTools
     public static string Status()
     {
         int id = Child();
+        var policy=DesktopPolicy.Load();
         return JsonSerializer.Serialize(new
         {
+            access=policy.Mode.ToString(),images=policy.Images.ToString(),recording=policy.Recording,maskPasswords=policy.MaskPasswords,
             parent = Parent,
             child = id,
             resolution=Resolution.Read(id==0?"resolution.txt":"display-"+Resolution.HostId()).ToString(),
@@ -76,6 +75,7 @@ public sealed class DesktopTools
     [McpServerTool(Name="session_resize"), Description("Change the child desktop's actual pixel dimensions. Requires an idle agent-controlled desktop. Coordinates change. Take a fresh snapshot afterwards.")]
     public static async Task<string> Resize(int width,int height,CancellationToken cancellationToken)
     {
+        if(DesktopPolicy.Load().Mode==AccessMode.Observe)throw new UnauthorizedAccessException("Observe mode blocks resizing");
         if(!Resolution.Try($"{width}x{height}",out var size)) throw new ArgumentException("Unsupported display size");
         if(!await Gate.WaitAsync(0,cancellationToken)) throw new InvalidOperationException("Busy");
         try {
@@ -108,11 +108,11 @@ public sealed class DesktopTools
         return Status();
     }
 
-    [McpServerTool(Name = "desktop_run"), Description("Run ordered child-only actions. Begin with launch(path, args) or attach(pid). Then maximize, minimize, restore, snapshot (UIA), click(x,y), type(text), press(key e.g. ControlKey+S), wait(ms), record (start a local recording while focused), stop_record or capture / capture_window (PNG). Use trusted programs only. Captures include the whole child screen.")]
+    [McpServerTool(Name = "desktop_run"), Description("Run 1–64 ordered child desktop steps. Start with launch(path,args) or attach(pid). Use maximize/minimize/restore, snapshot, move/click/right_click/double_click(x,y), scroll(x,y,delta signed notches, positive up), drag(x,y,toX,toY,ms), type(text), press(key), wait(ms), record/stop_record, capture_window or capture (whole screen). find/click/invoke/set_value(text)/assert_element/wait_for(ms) take selector {automationId or name, optional controlType}. State: visible, absent, enabled, disabled, checked, unchecked or value with text. Coordinates are child pixels. Check session_status for local permissions.")]
     public static async Task<CallToolResult> Run(Step[] steps, CancellationToken cancellationToken)
     {
-        if (steps.Length is < 1 or > 64 || steps[0].op is not ("launch" or "attach"))
-            throw new ArgumentException("Start with launch or attach. Limit 64 steps.");
+        Step.ValidateBatch(steps,true);
+        DesktopPolicy.Load().CheckAll(steps);
         if (!await Gate.WaitAsync(0, cancellationToken)) throw new InvalidOperationException("Busy");
         try { return await RunWorker(steps, cancellationToken); }
         finally { Gate.Release(); }
@@ -147,7 +147,14 @@ public sealed class DesktopTools
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(50));
             try { while (!File.Exists(done)) await Task.Delay(100, timeout.Token); }
-            catch (OperationCanceledException) { instance.Stop(); throw; }
+            catch (OperationCanceledException)
+            {
+                // Allow cooperative cleanup (especially mouse-up) before terminating a stalled worker.
+                File.WriteAllText(Path.Combine(dir,"cancel"),"");
+                for(int i=0;i<30 && !File.Exists(done);i++)await Task.Delay(50);
+                if(!File.Exists(done))instance.Stop();
+                throw;
+            }
             var result = new CallToolResult
             {
                 IsError = File.ReadAllText(done) != "ok",
