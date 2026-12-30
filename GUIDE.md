@@ -4,6 +4,8 @@
 
 In version 0.4.0, use **Execution environment** to select a desktop. The steps below use Child Session. For Sandbox or Hyper-V, see [Environment use cases and scenario comparison](docs/environments.md).
 
+For the 0.9.0 development build, see [Quick setup](docs/workspace.md). Stop the client before you register it. The manual instructions below still apply.
+
 ## Install the Windows app
 
 1. [Download the x64 installer](https://github.com/raeseoklee/ego-desktop/releases/latest). [Verify the build](SECURITY.md#release-verification) before opening the unsigned file.
@@ -15,7 +17,7 @@ In version 0.4.0, use **Execution environment** to select a desktop. The steps b
 7. Select **Test connection**. Check the actual resolution. This test sends no input and takes no screenshots.
 
 > [!WARNING]
-> The default **Full access** mode allows programs to run with your account privileges. Both desktops share data. Use a disposable test machine for untrusted software.
+> In 0.9.0, new installations use **Restricted** with no apps approved and images off. The **Full access** mode allows programs to run with your account privileges. Both desktops share data. Use a disposable test machine for untrusted software.
 
 ## Connect an MCP client
 

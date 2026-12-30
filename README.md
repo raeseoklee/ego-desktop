@@ -7,7 +7,9 @@ Ego Desktop is a local Model Context Protocol (MCP) server for Windows desktop a
 For example, the agent can look up stock levels in an inventory app while you write a report.
 
 > [!WARNING]
-> **Experimental.** Child and parent desktops use the same Windows account. They share access to files, settings and credentials. The default **Full access** mode permits arbitrary programs and arguments. Select **Restricted** before connecting a trusted client. Use test data.
+> **Experimental.** Child and parent desktops use the same Windows account. They share access to files, settings and credentials. This development build starts in **Restricted** mode when no policy is saved. It blocks capture and recording by default. Existing settings remain in effect. The public 0.4.0 installer defaults to **Full access**, which permits arbitrary programs and arguments. Use test data.
+
+> **0.9.0 development build** · [Quick setup, scenario editor and recovery](docs/workspace.md). The latest public release has a different feature set. [1.0 verification checklist](docs/readiness.md)
 
 ## What can I ask my agent to do?
 
@@ -49,7 +51,7 @@ Try this request first. It does not require a screenshot or keyboard input.
 | Ask for user input | `session_handoff` | Request manual control. Only the user can return control to the agent. |
 | Repeat a test | `scenario_save`, `scenario_list`, `scenario_run` | Review saved steps and supply fresh inputs for each run. |
 | Compare desktops | `scenario_matrix` | Replay a saved scenario across approved connections. Compare each result with the first. |
-| Compare results | `compare_runs` | Compare outcomes, steps, duration and frame counts. Review images separately. |
+| Compare results | `compare_runs`, `run_details` | Compare outcomes, steps, duration and frame counts. Inspect the failed operation. |
 
 See the [step reference and replay example](docs/automation.md). The server uses local standard input and output. It opens no network listener. Your MCP client can send results to a remote model.
 
@@ -68,8 +70,8 @@ A custom grid might expose only the whole table. In that case, the agent cannot 
 | Mode | Programs and input | Images |
 | --- | --- | --- |
 | **Observe only** | Inspect approved running apps. Launch, input and MCP resize are blocked. | Off or target window |
-| **Restricted** | Launch approved executables without arguments. Attach to approved apps and operate their controls. | Off or target window |
-| **Full access** (default) | Launch programs with arguments and control apps in the child session. | Off, target window or desktop |
+| **Restricted** (new default) | Launch approved executables without arguments. Attach to approved apps and operate their controls. | Off or target window |
+| **Full access** | Launch programs with arguments and control apps in the child session. | Off, target window or desktop |
 
 Recording requires separate permission. Window capture can include overlapping windows. Optional masking covers password fields that Windows UI Automation detects. [Check what the app stores](PRIVACY.md) before sharing results.
 

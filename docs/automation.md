@@ -4,11 +4,13 @@
 
 In version 0.4.0, ordinary calls use the desktop selected in the dashboard. Read `backend`, `control`, `resolution`, `resize` and `matrix` with `session_status`. For `scenario_matrix`, see [Environment use cases and scenario comparison](environments.md).
 
+For the dashboard editor and image comparison, see [Scenarios and runs](workspace.md). Use `run_details` with a `runId` to read the summary and failed operation without requesting images.
+
 ## Choose access first
 
 Open **Access & privacy** in the dashboard. Settings apply to this installation. Check `session_status` for `access`, `images`, `recording` and `maskPasswords`. MCP cannot edit these settings. A settings change or **Take over** interrupts work at the next checkpoint. Earlier actions remain in effect.
 
-- **Full access** applies when access.json is missing, including first use. It permits arbitrary program launches with arguments. Desktop capture and recording are available on request.
+- **Restricted** applies without access.json in 0.9.0. **Full access** requires an explicit setting. It permits arbitrary program launches with arguments. Desktop capture and recording are available on request.
 - **Restricted** checks approved local executable paths for launch and attachment, rejects arguments, linked paths and common command hosts. For `press`, use letters, D0–D9, navigation or editing keys with optional ControlKey and ShiftKey, or Escape alone. Approve only trusted files in protected locations. An approved application may still open other programs or files.
 - **Observe only** requires an approved running app. It blocks launches, input and MCP resizing. Disable images to limit output to structured data. UI labels can still reveal information.
 

@@ -4,9 +4,15 @@
 
 This policy covers the Ego Desktop Windows application, local MCP server and optional guest scripts. The project does not operate a telemetry endpoint, receive automatic crash reports or upload your sessions to its maintainer.
 
+## Settings copies and activity
+
+If you confirm client registration, Quick setup backs up the entire existing MCP configuration beside the file. It can include credentials for other servers. App settings backups and recovery copies can contain allowed paths, file hashes, mask areas and permissions. Restore only trusted copies.
+
+Launch approval files can include application paths. Activity events remain in `control.log` and its previous file. Report cleanup does not remove settings backups, activity logs or exported results. Protect the copies that you need and delete unused copies.
+
 ## Dashboard guest connections
 
-Version 0.4.0 saves the selected environment and connection metadata in `environments.json` in the app directory. The `guests` folder carries steps, input values, guest policy, status, preview frames and results. Hyper-V uses PowerShell Direct to copy the worker and task files to a guest temporary folder. The app does not save the Windows prompt password in settings or send it to MCP. Live previews are unmasked. Interrupted connections can leave temporary files. Report cleanup does not cover transfer directories or guest temporary files.
+The dashboard saves the selected environment and connection metadata in `environments.json` in the app directory. The `guests` folder carries steps, input values, guest policy, status, preview frames and results. Hyper-V uses PowerShell Direct to copy the worker and task files to a guest temporary folder. The app does not save the Windows prompt password in settings or send it to MCP. Live previews are unmasked. Interrupted connections can leave temporary files. Report cleanup does not cover transfer directories or guest temporary files.
 
 ## Who can see your data
 

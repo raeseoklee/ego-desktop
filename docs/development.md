@@ -2,6 +2,12 @@
 
 **English** | [한국어](development.ko.md) · [Overview](../README.md) · [MCP reference](automation.md)
 
+## Verify a development build
+
+Use [the release checklist](readiness.md) to separate synthetic checks from real desktop measurements. Run the local suite twice. Set `$env:EGO_TEST_DARK='1'` for the second run. Remove that override afterward.
+
+With trusted local installers and matching checksum files under `artifacts`, run `./tests/Upgrade.ps1 -From 0.4.0` in PowerShell 7. It installs both builds into one new temporary folder. It checks executable versions and compares the saved settings byte for byte. Package test mode skips shortcuts, uninstaller registration and app launch. Test a normal installation separately.
+
 ## Run from source
 
 Use Windows x64, PowerShell, Task Scheduler and the .NET 10 SDK with Windows Desktop. The scripts can use an SDK in `.dotnet`. The first build requires NuGet access. Run only one host at a time. Close the installed host before starting a development build.
