@@ -17,6 +17,8 @@ partial class Worker
         if(!SetProcessDpiAwarenessContext(new IntPtr(-4)))SetProcessDPIAware();
     }
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr handle);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr handle);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, int flags);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
@@ -69,8 +71,28 @@ partial class Worker
         var foreground = GetForegroundWindow();
         if (foreground != IntPtr.Zero && GetWindowThreadProcessId(foreground, out int owner) != 0 && owner == app.Id)
             return foreground;
-        if (active) throw new Exception("Lost foreground");
+        if (active) throw new Exception("Lost foreground. Verify the target and request focus before retrying.");
         return h;
+    }
+    static void FocusTarget()
+    {
+        var target=Window(false);
+        if(IsIconic(target)){
+            ShowWindowAsync(target,9);
+            for(int i=0;i<20 && IsIconic(target);i++)Pause(50);
+        }
+        target=Window(false);
+        if(IsIconic(target))throw new InvalidOperationException("Target remains minimized");
+        if(GetForegroundWindow()==target){Window(true);return;}
+        CheckControl();
+        bool requested=SetForegroundWindow(target);
+        Log("Foreground request accepted="+requested);
+        for(int i=0;i<15;i++){
+            if(GetForegroundWindow()==target){Window(true);return;}
+            if(i==4 && !requested)ActivateCaption(target);
+            Pause(50);
+        }
+        throw new InvalidOperationException("Windows denied focus. Click a verified safe point in the target window before retrying.");
     }
     static void Send(params Input[] items)
     {
@@ -121,6 +143,7 @@ partial class Worker
                     throw new Exception("Unexpected executable");
                 Log("attached pid=" + s.pid);
                 break;
+            case "focus": FocusTarget(); break;
             case "minimize": ShowWindowAsync(Window(false), 6); break;
             case "restore":
             case "maximize":

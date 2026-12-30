@@ -115,7 +115,7 @@ public sealed partial class DesktopTools
         return Status();
     }
 
-    [McpServerTool(Name = "desktop_run"), Description("Run 1–64 ordered child desktop steps. Start with launch(path,args) or attach(pid). Use maximize/minimize/restore, snapshot, move/click/right_click/double_click(x,y), scroll(x,y,delta signed notches, positive up), drag(x,y,toX,toY,ms), type(text), press(key), wait(ms), record/stop_record, capture_window or capture (whole screen). find/click/invoke/set_value(text)/assert_element/wait_for(ms) take selector {automationId or name, optional controlType}. State: visible, absent, enabled, disabled, checked, unchecked or value with text. Coordinates are child pixels. Check session_status for local permissions.")]
+    [McpServerTool(Name = "desktop_run"), Description("Run 1–64 ordered child desktop steps. Start with launch(path,args) or attach(pid). Use focus after launch/attach before foreground actions. It may restore the window and click its exposed title bar. Use maximize/minimize/restore, snapshot, move/click/right_click/double_click(x,y), scroll(x,y,delta signed notches, positive up), drag(x,y,toX,toY,ms), type(text), press(key), wait(ms), record/stop_record, capture_window or capture (whole screen). find/click/invoke/set_value(text)/assert_element/wait_for(ms) take selector {automationId or name, optional controlType}. State: visible, absent, enabled, disabled, checked, unchecked or value with text. Coordinates are child pixels. Check session_status for local permissions.")]
     public static async Task<CallToolResult> Run(Step[] steps, CancellationToken cancellationToken)
     {
         Step.ValidateBatch(steps,true);

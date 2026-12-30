@@ -52,7 +52,7 @@ public sealed record Step(string op,string? path=null,string? args=null,int pid=
             case "type":
                 if(text==null)throw new ArgumentException("Missing text");
                 break;
-            case "measure": case "maximize": case "minimize": case "restore": case "wait":
+            case "measure": case "maximize": case "minimize": case "restore": case "focus": case "wait":
             case "snapshot": case "record": case "stop_record": case "capture": case "capture_window":
                 break;
             default: if(!Pointer)throw new ArgumentException("Unsupported operation");break;

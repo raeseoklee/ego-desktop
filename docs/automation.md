@@ -16,14 +16,17 @@ Both desktops share your account. For untrusted code, use a dedicated test VM wi
 
 Call `desktop_run` with 1–64 steps. Begin with `launch` (absolute path) or `attach` (current child PID). The example uses the test fixture's controls. Substitute a real PID and IDs from `snapshot` before running. The target must be in the foreground for changes to elements. A batch has a 50-second worker timeout.
 
+Use `{"op":"focus"}` after attaching or launching when the target needs foreground input. It can restore a minimized window. If Windows refuses activation, it may click the exposed title bar once after verifying the target and hit area. It stops if it cannot verify focus. Other operations still stop on lost focus. Observe mode blocks focus.
+
 ```json
 {
   "steps": [
     {"op":"attach","pid":1234},
+    {"op":"focus"},
     {"op":"wait_for","selector":{"automationId":"editor","controlType":"Edit"},"state":"enabled","ms":3000},
     {"op":"set_value","selector":{"automationId":"editor"},"text":"example"},
     {"op":"invoke","selector":{"automationId":"submit"}},
-    {"op":"assert_element","selector":{"name":"Passed"}}
+    {"op":"assert_element","selector":{"automationId":"result","name":"Passed"}}
   ]
 }
 ```
@@ -36,7 +39,7 @@ Call `desktop_run` with 1–64 steps. Begin with `launch` (absolute path) or `at
 ## Save and replay
 
 1. Call `scenario_save` with a title and the same steps. Saving does not run them. Titles, paths, selectors and coordinates persist in the local scenarios directory. Avoid sensitive labels. Remove unwanted template JSON files there separately.
-2. Call `scenario_list` with the returned id to review steps and requiredInputs. Re-enter PIDs, launch arguments, keys and text on each run. For the example, call `scenario_run` with that id and `"inputs":[{"step":1,"value":"1234"},{"step":3,"value":"example"}]`. Step numbers start at 1. Current permissions apply.
+2. Call `scenario_list` with the returned id to review steps and requiredInputs. Re-enter PIDs, launch arguments, keys and text on each run. For the example, call `scenario_run` with that id and `"inputs":[{"step":1,"value":"1234"},{"step":4,"value":"example"}]`. Step numbers start at 1. Current permissions apply.
 3. Use two runId values as baseline and current in `compare_runs`. It compares outcomes, attempted operations, failed steps, duration and frame counts in summary.json. Inspect report.html for visual differences. Matching operations alone do not verify UI results. Include assertions.
 
 ## Developer checks
@@ -53,3 +56,5 @@ Run `.\tests\Soak.ps1 -Bin <published-directory>` in PowerShell 7 to sample a te
 The child test simulates cancellation, a handoff request and a policy change inside its own test directory. To compare actual child test summaries, set `EGO_TEST_BIN` to the published directory and run `node tests/mcp.mjs --offline <fixture-directory>` with the folder printed by the child test. Only the completion markers and summaries are copied into the temporary MCP directory.
 
 On an idle connected test child desktop, run `.\tests\ChildFixture.ps1 -ReadOnly` to start a temporary test app and check inspection and denials. For input and a masked screenshot, use `.\tests\ChildFixture.ps1 -IncludePointer -IncludeWindowCapture` on a clean test desktop. Outputs under artifacts may contain screen content.
+
+For a separate MCP replay test, build the fixture with `-BuildOnly`. In a fresh `artifacts/focus-<GUID>` directory, place a self-contained app build and the `EgoFixture.*` files from `artifacts/fixture-stage`. Set `EGO_TEST_BIN` to that absolute directory. Use only this test host, with Restricted access allowing its EgoFixture.exe. Once connected, run `.\tests\ChildFixture.ps1 -NoBuild -McpReplay`. This saves a local scenario and checks two different inputs against the same editor. Use a new directory per trial.

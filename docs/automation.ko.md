@@ -16,14 +16,17 @@
 
 `desktop_run`에 1~64단계를 전달합니다. 첫 단계는 절대 경로를 지정하는 `launch` 또는 자식 세션의 현재 PID를 지정하는 `attach`입니다. 아래는 테스트 앱 기준 예시입니다. 실제 PID와 `snapshot`에서 확인한 요소 ID로 바꾸세요. 요소를 조작하려면 대상 창이 앞에 있어야 합니다. 워커의 작업 묶음 제한 시간은 50초입니다.
 
+전경 입력이 필요하면 앱 연결이나 실행 다음에 `{"op":"focus"}`를 넣으세요. 최소화된 창을 복원할 수 있으며 Windows가 활성화를 거부하면 대상 앱과 노출된 제목 표시줄을 확인한 뒤 한 번 클릭할 수 있습니다. 전경을 확인하지 못하면 중단합니다. 작업 도중 전경을 잃어도 입력을 중단합니다. 관찰 전용에서는 focus가 차단됩니다.
+
 ```json
 {
   "steps": [
     {"op":"attach","pid":1234},
+    {"op":"focus"},
     {"op":"wait_for","selector":{"automationId":"editor","controlType":"Edit"},"state":"enabled","ms":3000},
     {"op":"set_value","selector":{"automationId":"editor"},"text":"example"},
     {"op":"invoke","selector":{"automationId":"submit"}},
-    {"op":"assert_element","selector":{"name":"Passed"}}
+    {"op":"assert_element","selector":{"automationId":"result","name":"Passed"}}
   ]
 }
 ```
@@ -36,7 +39,7 @@
 ## 저장과 재실행
 
 1. `scenario_save`에 title과 위 steps를 전달하면 실행 없이 저장합니다. 로컬 scenarios 폴더에 제목, 경로, 요소 선택 정보, 좌표가 남습니다. 민감한 이름은 피하고 불필요한 템플릿 JSON은 해당 폴더에서 별도로 삭제하세요.
-2. 반환된 id를 `scenario_list`에 전달해 단계와 requiredInputs를 확인합니다. PID, 실행 인수, 키와 텍스트는 매번 새로 전달합니다. 예제는 `scenario_run`에 id와 `"inputs":[{"step":1,"value":"1234"},{"step":3,"value":"example"}]`을 전달합니다. 단계 번호는 1부터 시작하고 현재 권한을 다시 검사합니다.
+2. 반환된 id를 `scenario_list`에 전달해 단계와 requiredInputs를 확인합니다. PID, 실행 인수, 키와 텍스트는 매번 새로 전달합니다. 예제는 `scenario_run`에 id와 `"inputs":[{"step":1,"value":"1234"},{"step":4,"value":"example"}]`을 전달합니다. 단계 번호는 1부터 시작하고 현재 권한을 다시 검사합니다.
 3. 두 실행의 runId를 `compare_runs`의 baseline과 current에 지정합니다. summary.json의 결과, 시도한 동작 순서, 실패 단계, 시간과 프레임 수를 비교합니다. 화면 차이는 report.html에서 직접 확인하세요. 동작 순서가 같아도 결과는 다를 수 있어 검증 단계를 넣는 것이 좋습니다.
 
 ## 개발자 검사
@@ -53,3 +56,5 @@ PowerShell 7에서 `.\tests\Soak.ps1 -Bin <빌드된-실행파일-폴더>`를 �
 자식 세션 테스트는 전용 폴더에서 취소, 직접 제어 요청, 권한 변경을 모의합니다. 실제 시험 결과를 비교하려면 `EGO_TEST_BIN`에 빌드된 실행 파일 폴더를 지정하고 `node tests/mcp.mjs --offline <테스트-결과-폴더>`를 실행하세요. 자식 세션 테스트가 출력한 폴더에서 완료 표시와 요약 파일만 임시 MCP 폴더로 복사합니다.
 
 연결된 테스트용 자식 세션이 유휴 상태일 때 `.\tests\ChildFixture.ps1 -ReadOnly`를 실행하면 임시 테스트 앱을 열어 조회와 차단 동작을 검사합니다. 입력과 비밀번호 가림 캡처는 민감한 정보가 없는 테스트 화면에서 `.\tests\ChildFixture.ps1 -IncludePointer -IncludeWindowCapture`로 확인합니다. artifacts 아래에 화면 내용이 남을 수 있습니다.
+
+MCP 재실행 시험은 `-BuildOnly`로 테스트 앱을 빌드한 뒤 진행합니다. 새 `artifacts/focus-<GUID>` 폴더에 독립 실행형 앱 빌드와 `artifacts/fixture-stage`의 `EgoFixture.*` 파일을 복사하고 `EGO_TEST_BIN`에 해당 폴더의 절대 경로를 지정하세요. 이 테스트 호스트만 실행하고 제한 모드에서 해당 EgoFixture.exe를 허용하세요. 연결 후 `.\tests\ChildFixture.ps1 -NoBuild -McpReplay`로 시나리오를 저장하고 같은 입력란에서 서로 다른 값 두 개를 검증합니다. 시험마다 새 폴더를 사용하세요.

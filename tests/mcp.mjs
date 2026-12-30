@@ -48,12 +48,48 @@ try {
   }
   if (soak) await stress();
   else if (offline) await contracts();
+  else if (process.argv[2]==='--fixture') await fixtureReplay();
   else if (process.argv[2] !== '--discovery-only') await interactive();
 } finally {
   server.stdin.end();
   if(server.exitCode===null && server.signalCode===null)await once(server,'exit');
   clearTimeout(timeout);
   if(offline)rmSync(bin,{recursive:true,force:true,maxRetries:3});
+}
+
+// Requires an isolated test host alongside a running child-only EgoFixture.
+async function fixtureReplay(){
+  const json=async(name,args)=>JSON.parse((await tool(name,args)).content[0].text);
+  const status=await json('session_status');
+  assert.equal(status.control,'agent');
+  assert.equal(status.access,'Restricted');
+  assert(status.child>0 && status.parent!==status.child);
+  const pid=Number(readFileSync(join(bin,'fixture.ready'),'utf8').split(',')[0]);
+  assert(Number.isSafeInteger(pid) && pid>0);
+  const selector={automationId:'editor',controlType:'Edit'};
+  const steps=[
+    {op:'attach',pid,path:join(bin,'EgoFixture.exe')},{op:'focus'},
+    {op:'click',selector},{op:'press',key:'ControlKey+A'},
+    {op:'type',text:'example'},{op:'assert_element',selector,state:'value',text:'example'}
+  ];
+  const saved=await json('scenario_save',{title:'Child focus test',steps});
+  const view=await json('scenario_list',{id:saved.id});
+  assert.deepEqual(view.requiredInputs.map(v=>v.step),[1,4,5,6]);
+  const run=async value=>{
+    const inputs=[{step:1,value:String(pid)},{step:4,value:'ControlKey+A'},{step:5,value},{step:6,value}];
+    const result=await tool('scenario_run',{id:saved.id,inputs});
+    const log=result.content[0].text;
+    assert.match(log,/focus ok/);
+    assert.match(log,/assert_element ok/);
+    return log.match(/^runId=([a-f0-9-]+)/i)[1];
+  };
+  const baseline=await run('first run'),current=await run('second run');
+  assert.notEqual(baseline,current);
+  const diff=await json('compare_runs',{baseline,current});
+  assert.equal(diff.current.outcome,'PASS');
+  assert.equal(diff.baseline.outcome,'PASS');
+  assert.equal(diff.firstOperationDifference,null);
+  console.log('PASS child focus and scenario replay',status.parent,status.child,baseline,current);
 }
 
 async function stress(){

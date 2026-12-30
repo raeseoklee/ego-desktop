@@ -1,6 +1,6 @@
 # Opt-in UI integration. Requires a connected, idle Windows child session.
 # Never starts a session or sends any input to the parent.
-param([switch]$BuildOnly,[switch]$NoBuild,[switch]$IncludePointer,[switch]$IncludeWindowCapture,[switch]$ReadOnly)
+param([switch]$BuildOnly,[switch]$NoBuild,[switch]$IncludePointer,[switch]$IncludeWindowCapture,[switch]$ReadOnly,[switch]$McpReplay)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $dotnet=if(Test-Path "$root\.dotnet\dotnet.exe"){"$root\.dotnet\dotnet.exe"}else{'dotnet'}
@@ -23,17 +23,24 @@ public static class EgoFixtureSession {
 $parent=(Get-Process -Id $PID).SessionId
 $child=0
 if(![EgoFixtureSession]::WTSGetChildSessionId([ref]$child) -or $child -le 0 -or $child -eq $parent){throw 'No separate child session'}
-$folder=New-Item -ItemType Directory -Path "$root\artifacts\fixture-$([guid]::NewGuid())"
-Copy-Item -Path "$stage\*" -Destination $folder -Recurse
+if($McpReplay){
+    if($ReadOnly -or !$env:EGO_TEST_BIN){throw 'Replay requires an isolated test host and permits input'}
+    $folder=Get-Item -LiteralPath $env:EGO_TEST_BIN
+    if($folder.Parent.FullName -ne "$root\artifacts" -or $folder.Name -notmatch '^focus-[a-f0-9-]{36}$' -or
+        $folder.LinkType -or (Test-Path "$folder\fixture.ready")){throw 'Use a fresh artifacts/focus-GUID host'}
+}else{
+    $folder=New-Item -ItemType Directory -Path "$root\artifacts\fixture-$([guid]::NewGuid())"
+    Copy-Item -Path "$stage\*" -Destination $folder -Recurse
+}
 $exe="$folder\EgoFixture.exe"
 $policy=@{Mode='Restricted';Apps=@($exe);Images='Window';Recording=$false;MaskPasswords=$true;KeepDays=0}
 function Save-FixturePolicy { $policy|ConvertTo-Json|Set-Content "$folder\access.json" -Encoding utf8 }
-Save-FixturePolicy
+if(!$McpReplay){Save-FixturePolicy}
 function Assert-FixtureIdle {
     $now=0
     if(![EgoFixtureSession]::WTSGetChildSessionId([ref]$now) -or $child -ne $now){throw 'Session changed'}
     if(Get-Process -Name Worker -ErrorAction SilentlyContinue|Where-Object SessionId -eq $child){throw 'Worker already active'}
-    foreach($dir in "$root\bin","$env:LOCALAPPDATA\Programs\Ego Desktop"){
+    foreach($dir in "$root\bin","$env:LOCALAPPDATA\Programs\Ego Desktop","$folder"){
         if((Test-Path "$dir\session-$child.pause") -or (Test-Path "$dir\session-$child.active")){throw 'Child desktop busy'}
     }
 }
@@ -102,6 +109,11 @@ function Invoke-FixtureBatch([array]$actions,[string]$expected='ok',[string]$int
 }
 try{
     Start-FixtureTask $exe "$child $parent" "$folder\fixture.ready"
+    if($McpReplay){
+        node "$root\tests\mcp.mjs" --fixture
+        if($LASTEXITCODE){throw 'MCP fixture replay failed'}
+        return
+    }
     $target,$x,$y,$maskX,$maskY=(Get-Content "$folder\fixture.ready").Split(',')|ForEach-Object {[int]$_}
     $editor=@{automationId='editor';controlType='Edit'}
     Invoke-FixtureBatch @(
@@ -123,10 +135,15 @@ try{
     }
     if(!$ReadOnly){
       Invoke-FixtureBatch @(
+        @{op='focus'},
         @{op='set_value';selector=$editor;text='example'},
         @{op='assert_element';selector=$editor;state='value';text='example'},
         @{op='invoke';selector=@{automationId='submit'}},
-        @{op='wait_for';selector=@{name='Passed'};ms=3000},
+        @{op='wait_for';selector=@{automationId='result';name='Passed'};ms=3000},
+        @{op='click';selector=$editor},
+        @{op='press';key='ControlKey+A'},
+        @{op='type';text='keyboard'},
+        @{op='assert_element';selector=$editor;state='value';text='keyboard'},
         @{op='assert_element';selector=@{automationId='password'};state='absent'}
       )
     }
@@ -147,6 +164,7 @@ try{
     }
     $policy.Mode='Observe'
     Save-FixturePolicy
+    Invoke-FixtureBatch @(@{op='focus';expected='Observe mode blocks'}) 'failed'
     Invoke-FixtureBatch @(@{op='invoke';selector=@{automationId='submit'};expected='Observe mode blocks'}) 'failed'
     $policy.Apps=@()
     Save-FixturePolicy

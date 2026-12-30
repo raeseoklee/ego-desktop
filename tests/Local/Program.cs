@@ -35,7 +35,7 @@ static class Local
         var attach=new Step("attach",pid:42);
         var selector=new Selector(automationId:"test");
         var launch=new Step("launch",path:app);
-        Step.ValidateBatch([attach,new("click",selector:selector),new("drag",x:1,y:2,toX:9,toY:7),
+        Step.ValidateBatch([attach,new("focus"),new("click",selector:selector),new("drag",x:1,y:2,toX:9,toY:7),
             new("scroll",x:0,y:1,delta:-3),new("wait_for",selector:selector,state:"enabled")],true);
         Reject(()=>Step.ValidateBatch([],true),"empty");
         Reject(()=>Step.ValidateBatch([attach,new("start",path:app)],true),"internal operation in batch");
@@ -61,7 +61,7 @@ static class Local
         Reject(()=>(restricted with {Images=ImageScope.Desktop}).Validate(),"restricted full screen");
         Reject(()=>(restricted with {KeepDays=-1}).Validate(),"invalid retention");
         observed.CheckAll([attach,new("snapshot"),new("assert_element",selector:selector)]);
-        foreach(var op in new[]{"type","set_value","press","invoke","right_click","double_click","move","scroll","drag","maximize","restore","start","minimize"})
+        foreach(var op in new[]{"focus","type","set_value","press","invoke","right_click","double_click","move","scroll","drag","maximize","restore","start","minimize"})
             Reject(()=>observed.Check(new(op)),"observe "+op);
         var allowed=Path.Combine(Environment.SystemDirectory,"charmap.exe");
         if(File.Exists(allowed)){
