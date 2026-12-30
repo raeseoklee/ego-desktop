@@ -8,6 +8,18 @@
 
 `artifacts` 폴더에 신뢰하는 두 버전의 설치 파일과 각각의 체크섬 파일을 준비하세요. PowerShell 7에서 `./tests/Upgrade.ps1 -From 0.4.0`을 실행하면 새 임시 폴더에 두 버전을 차례로 설치합니다. 실행 파일 버전을 확인하고 업그레이드 전후의 설정 파일을 바이트 단위로 비교합니다. 이 테스트에서는 바로 가기 생성, 제거 프로그램 등록과 앱 실행을 건너뜁니다. 일반 설치 과정은 따로 확인하세요.
 
+### 설치된 MCP 서버를 CLI 클라이언트로 확인하기
+
+신뢰할 수 있는 설치본과 클라이언트별 CLI를 준비하세요. 저장소 루트에서 PowerShell을 열고 설치 경로를 지정한 뒤 각 테스트를 실행하세요.
+
+```powershell
+$env:EGO_TEST_BIN = Join-Path $env:LOCALAPPDATA 'Programs\Ego Desktop'
+node tests/Clients.mjs codex
+node tests/Clients.mjs claude
+```
+
+테스트는 `artifacts` 아래에 임시 프로필을 만들고 도구 12개의 이름을 확인합니다. 이어서 `session_status`를 호출해 초기 권한과 연결 상태를 확인합니다. Codex는 앱 서버 프로토콜을 사용합니다. Claude Code는 이 PC에서만 접속할 수 있는 임시 HTTP 서버가 모델 대신 도구 호출을 요청합니다. 두 테스트 모두 별도 데스크톱을 시작하지 않으며 유료 모델이 필요 없습니다. 테스트를 중단하면 임시 프로필이 남을 수 있습니다. 그 안의 파일은 공개하지 마세요.
+
 ## 소스에서 실행하기
 
 Windows x64에서 Windows Desktop 구성 요소가 있는 .NET 10 SDK, PowerShell과 작업 스케줄러를 준비하세요. 저장소의 `.dotnet`에 있는 SDK도 사용할 수 있습니다. 처음 빌드할 때는 NuGet에 접속해야 합니다. 설치한 호스트와 개발용 호스트를 동시에 실행하지 마세요.

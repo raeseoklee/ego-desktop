@@ -8,6 +8,18 @@ Use [the release checklist](readiness.md) to separate synthetic checks from real
 
 With trusted local installers and matching checksum files under `artifacts`, run `./tests/Upgrade.ps1 -From 0.4.0` in PowerShell 7. It installs both builds into one new temporary folder. It checks executable versions and compares the saved settings byte for byte. Package test mode skips shortcuts, uninstaller registration and app launch. Test a normal installation separately.
 
+### Test the packaged MCP server with CLI clients
+
+Use a trusted installation with the self-contained MCP executable. Install the client CLIs separately. From the repository root in PowerShell, set the installation directory and run each test.
+
+```powershell
+$env:EGO_TEST_BIN = Join-Path $env:LOCALAPPDATA 'Programs\Ego Desktop'
+node tests/Clients.mjs codex
+node tests/Clients.mjs claude
+```
+
+The tests use disposable profiles under `artifacts`. They check all 12 tool names and call `session_status` with a fresh offline policy. Codex uses the app server protocol. Claude Code uses a local HTTP fixture on a random loopback port to request the tool. Neither test starts a desktop or needs a paid model. An interrupted test can leave a temporary profile. Do not publish its contents.
+
 ## Run from source
 
 Use Windows x64, PowerShell, Task Scheduler and the .NET 10 SDK with Windows Desktop. The scripts can use an SDK in `.dotnet`. The first build requires NuGet access. Run only one host at a time. Close the installed host before starting a development build.

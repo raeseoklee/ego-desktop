@@ -6,6 +6,7 @@ The 0.9.0 development build is for evaluation. Keep a test record with the commi
 
 ## Local evidence
 
+- Codex CLI 0.178.0 and Claude Code 2.1.358 discovered all 12 named tools and called `session_status` against the packaged server. Claude Code used a local model fixture. Both tests confirmed Restricted access and offline control. No live input or cloud model was tested.
 - English and Korean package tests passed. A temporary 0.4.0 to 0.9.0 upgrade preserved access, locale, resolution and update settings. Two local worker processes passed the MCP comparison test. No VM was involved.
 - Release build and local checks passed in light and dark themes. Offscreen rendering covers English and Korean. It cannot verify Narrator, keyboard navigation or real monitor scaling.
 - Offline MCP tests covered restricted defaults, temporary consent, pause, stale review, revocation during replay and comparison.
