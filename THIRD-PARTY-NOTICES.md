@@ -14,4 +14,4 @@ Ego Desktop hosts the [Remote Desktop ActiveX control](https://learn.microsoft.c
 
 ## Release checks
 
-Build with installer/Build.ps1. It checks the published dependency manifests, including the single-file MCP server, and copies notices from the NuGet cache. When upgrading packages, review their license metadata, source revision and third-party notices before extending the approved revisions in installer/Notices.ps1. Review the compiler license when changing Inno Setup versions. Keep the licenses folder and notices with binary distributions.
+Run `installer/Build.ps1`. It checks the published dependency manifests, including the single-file MCP server, and copies notices from the NuGet cache. When upgrading packages, review the license metadata, source revision and third-party notices. Then update the approved revisions in `installer/Notices.ps1`. Review the compiler license when changing Inno Setup versions. Keep the licenses folder and notices with binary distributions.

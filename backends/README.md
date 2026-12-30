@@ -1,6 +1,8 @@
 # Guest environments
 
-Run batches of the same desktop actions in a disposable Windows Sandbox or an existing Windows Hyper-V test VM. Use only trusted test machines. The host stages a self-contained x64 worker using the .NET SDK. The guest does not require an SDK.
+**English** | [한국어](README.ko.md) · [Ego Desktop](../README.md)
+
+The PowerShell adapters run one batch in Windows Sandbox or a running Hyper-V test VM. MCP controls the local child session only. It does not receive VM credentials. Use only trusted test machines. The host stages a self-contained x64 worker using the .NET SDK. The guest does not require an SDK.
 
 ## Windows Sandbox
 
@@ -10,7 +12,7 @@ Enable Windows Sandbox and configure the local child session first. Run from the
 .\tests\Sandbox.ps1
 ```
 
-This test starts Windows Sandbox inside the child desktop, opens Character Map, clicks a character, queries UI Automation and captures the result. It assumes the default Character Map layout. Close the test Sandbox before another run. No existing Sandbox is stopped automatically.
+The test starts Windows Sandbox inside the child desktop. It opens Character Map and clicks a character. It queries UI Automation and captures the result. It assumes the default Character Map layout. Close the test Sandbox before another run. No existing Sandbox is stopped automatically.
 
 ```powershell
 $steps = @(
@@ -21,18 +23,18 @@ $steps = @(
 .\backends\Invoke-Guest.ps1 -Backend Sandbox -Steps $steps -PrepareOnly
 ```
 
-Remove -PrepareOnly to execute. The .wsb configuration disables networking and clipboard redirection. Only the package (read-only) and a new results directory (writable) are mapped. Treat files written by the guest as untrusted. Guest paths must exist inside the guest. Startup may take over a minute.
+Remove `-PrepareOnly` to execute. The .wsb configuration disables networking and clipboard redirection. Only the package (read-only) and a new results directory (writable) are mapped. Treat files written by the guest as untrusted. Guest paths must exist inside the guest. Startup may take over a minute.
 
 ## Hyper-V
 
-Use a dedicated running Windows VM with PowerShell Direct, an unlocked interactive Windows desktop and a guest account authorized for PowerShell Direct. From a Hyper-V administrator shell run:
+Use a dedicated Windows VM with PowerShell Direct. Unlock the guest desktop. Use an account authorized for PowerShell Direct. Define `$steps` as in the example above. Run these commands as a Hyper-V administrator.
 
 ```powershell
 $credentials = Get-Credential
 .\backends\Invoke-Guest.ps1 -Backend HyperV -VMName 'Example-Test-VM' -Credential $credentials -Steps $steps
 ```
 
-The credential must correspond to the single interactive user running Explorer. The script verifies the VM name and power state, copies the worker into a unique temporary directory, and starts a time-limited task in that interactive session. It collects evidence and removes the temporary directory on success. Interrupted transfers may leave staging files. No VM lifecycle or checkpoint changes are made. The smoke test in tests/HyperV.ps1 prompts for a guest credential and logs the result under bin.
+The credential must correspond to the single interactive user running Explorer. The script checks the VM name and power state. It copies the worker into a new temporary directory. It starts a time-limited task in the interactive session. It collects evidence and removes the temporary directory on success. Interrupted transfers may leave staging files. The adapter leaves VM power and checkpoints unchanged. The smoke test in tests/HyperV.ps1 prompts for a guest credential and logs the result under bin.
 
 ## Limits
 
