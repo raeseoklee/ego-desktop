@@ -10,6 +10,7 @@
   <ItemGroup><EmbeddedResource Include="..\..\assets\EgoDesktop.Manual.ico" LogicalName="Manual.ico" /></ItemGroup>
   <ItemGroup><Compile Include="..\..\Resolution.cs" Link="Resolution.cs" /></ItemGroup>
   <ItemGroup>
+    <Compile Include="..\Mcp\Template.cs" Link="Template.cs" />
     <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
     <Content Include="GuestBridge.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="en.json;ko.json" LogicalName="%(Filename)%(Extension)" />

@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 static class ReportStore
 {
     // Never recursively remove run directories. Ignore unrelated content and links.
-    static readonly Regex Known=new(@"^(report\.html|events\.log|steps\.json|done|cancel|summary\.json|screen-\d+\.png|frame-\d+\.jpg)$",
+    static readonly Regex Known=new(@"^(report\.html|events\.log|steps\.json|done|cancel|summary\.json|scenario\.json|screen-\d+\.png|frame-\d+\.jpg)$",
         RegexOptions.CultureInvariant|RegexOptions.NonBacktracking);
     static bool Linked(FileSystemInfo entry)=>(entry.Attributes&FileAttributes.ReparsePoint)!=0;
     public static IEnumerable<DirectoryInfo> Completed(string root)

@@ -166,6 +166,10 @@ static class Local
         var json=JsonSerializer.Serialize(Template.Create("fixture",steps,DesktopPolicy.Legacy));
         Check(!json.Contains("private-") && !json.Contains("123456789") && !json.Contains("ControlKey"),"saved fields");
         var template=JsonSerializer.Deserialize<Template>(json)!;
+        Check(Template.Parse(template.Export()).Digest()==template.Digest(),"scenario editor round trip");
+        Reject(()=>Template.Parse((template with {arguments=[2]}).Export()),"unexpected launch argument");
+        Reject(()=>Template.Parse((template with {steps=[new("attach",pid:73)],arguments=[]}).Export()),"saved PID rejected");
+        Reject(()=>Template.Parse((template with {steps=[new("attach"),new("type",text:"private")],arguments=[]}).Export()),"literal input rejected");
         ScenarioInput[] inputs=[new(5,"Enter"),new(2,"42"),new(3,"new"),new(1,"changed"),new(4,"new")];
         var bound=template.Bind(inputs);
         Step.ValidateBatch(bound,true);
@@ -281,6 +285,16 @@ static class Local
             target.SelectedIndex=0;
             Check(((Grid)home.FindName("SizeRow")).Visibility==Visibility.Visible,"restore child controls");
             home.Close();
+            var library=(Window)Activator.CreateInstance(a.GetType("LibraryWindow")!,true)!;
+            library.GetType().GetMethod("New",BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(library,[null,null]);
+            var editor=(TextBox)library.FindName("Editor");
+            Check(Template.Parse(editor.Text).steps.Length==2,"editable starter scenario");
+            editor.Clear();
+            var left=BitmapSource.Create(2,1,96,96,PixelFormats.Bgra32,null,new byte[8],8);
+            var right=BitmapSource.Create(2,1,96,96,PixelFormats.Bgra32,null,new byte[]{0,0,0,0,4,2,1,0},8);
+            var diff=((BitmapSource,int))library.GetType().GetMethod("Difference",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,[left,right])!;
+            Check(diff.Item2==1,"pixel difference");
+            library.Close();
             var update=(Window)Activator.CreateInstance(a.GetType("UpdateWindow")!,true)!;
             Check(((Button)update.FindName("Install")).Visibility==Visibility.Collapsed,"no install before check");
             Check(((CheckBox)update.FindName("Automatic")).Content is string,"update language");

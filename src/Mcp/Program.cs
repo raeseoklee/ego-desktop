@@ -9,6 +9,18 @@ using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
+if(args is ["--replay"]){
+    try{
+        using var stop=new CancellationTokenSource(TimeSpan.FromMinutes(4));
+        Console.InputEncoding=Console.OutputEncoding=new System.Text.UTF8Encoding(false);
+        var request=JsonSerializer.Deserialize<DashboardReplay>(await Console.In.ReadLineAsync(stop.Token)??"")??throw new InvalidDataException();
+        // Closing the review window signals cancellation on stdin.
+        _=Task.Run(()=>{Console.In.ReadLine();stop.Cancel();});
+        var result=await DesktopTools.ReplayTargets(request.Id,request.Targets,request,stop.Token);
+        Console.WriteLine(result);
+    }catch(Exception){Environment.ExitCode=1;}
+    return;
+}
 if (args is ["--check"])
 {
     try { Console.WriteLine(await DesktopTools.Check(CancellationToken.None)); }

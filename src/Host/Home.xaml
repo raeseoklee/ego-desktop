@@ -132,6 +132,7 @@
       <Button Name="CheckButton" Click="Check" Style="{StaticResource row}" Content="{DynamicResource Loc.Test}" Tag="{DynamicResource Loc.TestHint}"/>
       <Button Click="Diagnose" Style="{StaticResource row}" Content="{DynamicResource Loc.Diagnostics}" Tag="{DynamicResource Loc.DiagnoseHint}"/>
       <Button Name="Permissions" Click="Access" Style="{StaticResource row}" Content="{DynamicResource Loc.Access}"/>
+      <Button Click="Library" Style="{StaticResource row}" Content="{DynamicResource Loc.Library}" Tag="{DynamicResource Loc.LibraryHint}"/>
       <Button Click="Reports" Style="{StaticResource row}" Content="{DynamicResource Loc.Report}" Tag="{DynamicResource Loc.ReportHint}"/>
      </StackPanel>
     </ScrollViewer>

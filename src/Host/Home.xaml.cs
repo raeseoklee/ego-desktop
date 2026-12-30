@@ -236,6 +236,13 @@ partial class Home : Window
     void OpenReleases(object sender,RoutedEventArgs e){
         if(new UpdateWindow{Owner=this}.ShowDialog()==true)Close();
     }
+    LibraryWindow library;
+    void Library(object sender,RoutedEventArgs e){
+        if(library!=null){library.WindowState=WindowState.Normal;library.Activate();return;}
+        library=new LibraryWindow{Owner=this};
+        library.Closed+=delegate{library=null;};
+        library.Show();
+    }
     void Reports(object sender,RoutedEventArgs e){
         var file=ReportStore.Completed(AppContext.BaseDirectory)
             .Select(d=>Path.Combine(d.FullName,"report.html")).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();

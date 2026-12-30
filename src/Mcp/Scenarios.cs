@@ -64,6 +64,15 @@ public sealed partial class DesktopTools
     public static Task<CallToolResult> Replay(Guid id,CancellationToken cancellationToken,ScenarioInput[]? inputs=null)
         =>Run(LoadTemplate(id).Bind(inputs),cancellationToken);
 
+    [McpServerTool(Name="run_details",ReadOnly=true),Description("Read a completed local run summary and the failed operation. Returns no screenshots or input text.")]
+    public static string Details(Guid runId){
+        var path=Path.Combine(Bin,runId.ToString());
+        if(!File.Exists(Path.Combine(path,"done")))throw new InvalidDataException("Incomplete run");
+        var summary=Exchange.Read<RunSummary>(Path.Combine(path,"summary.json"),16384);
+        summary.Validate();
+        return JsonSerializer.Serialize(new {runId,summary,failedOperation=summary.failedStep>0?summary.operations[summary.failedStep-1]:null});
+    }
+
     [McpServerTool(Name="compare_runs",ReadOnly=true),Description("Compare two completed local runs by runId, including outcome, failed step, operation sequence, duration and frame count. Does not compare image pixels.")]
     public static string Compare(Guid baseline,Guid current)
     {

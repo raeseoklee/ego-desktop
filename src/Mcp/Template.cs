@@ -1,8 +1,14 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Security.Cryptography;
 
+public sealed record ScenarioTarget(string backend,ScenarioInput[]? inputs=null);
+internal sealed record DashboardReplay(Guid Id,string Digest,Guid Revision,ScenarioTarget[] Targets);
 public sealed record ScenarioInput(int step,string value);
 
 internal sealed record Template(string title,Step[] steps,int[] arguments)
@@ -24,7 +30,7 @@ internal sealed record Template(string title,Step[] steps,int[] arguments)
         return new(title,stripped,arguments);
     }
 
-    string? Field(Step s,int number)=>s.op switch{
+    internal string? Field(Step s,int number)=>s.op switch{
         "attach"=>"pid",
         "launch" when arguments.Contains(number)=>"args",
         "press"=>"key",
@@ -33,6 +39,25 @@ internal sealed record Template(string title,Step[] steps,int[] arguments)
         _=>null
     };
 
+    internal static readonly JsonSerializerOptions Format=new(){
+        WriteIndented=true,DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingDefault,
+        UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow
+    };
+    internal string Export()=>JsonSerializer.Serialize(this,Format);
+    internal string Digest()=>Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(this)));
+    internal static Template Parse(string json){
+        var item=JsonSerializer.Deserialize<Template>(json,Format)??throw new InvalidDataException();
+        if(string.IsNullOrWhiteSpace(item.title) || item.title.Length>80 || item.title.Any(char.IsControl) ||
+            item.steps is not {Length:>0 and <=64} || item.steps.Any(s=>s==null) ||
+            item.arguments==null || item.arguments.Length>64 || item.arguments.Distinct().Count()!=item.arguments.Length ||
+            item.arguments.Any(i=>i<1 || i>item.steps.Length || item.steps[i-1].op!="launch"))
+            throw new InvalidDataException("Invalid scenario");
+        var dummy=item.steps.Select((s,i)=>new ScenarioInput(i+1,item.Field(s,i+1) switch{
+            "key"=>"Enter","pid"=>"1",null=>"","args"=>"arg",_=>"text"})).Where(p=>p.value.Length>0).ToArray();
+        Step.ValidateBatch(item.Bind(dummy),true);
+        if(JsonSerializer.SerializeToUtf8Bytes(item).Length>512*1024)throw new InvalidDataException("Template too large");
+        return item;
+    }
     public object Describe(Guid id)=>new {id,title,steps,
         requiredInputs=steps.Select((s,i)=>new {step=i+1,field=Field(s,i+1)}).Where(item=>item.field!=null)};
     public Step[] Bind(ScenarioInput[]? inputs)

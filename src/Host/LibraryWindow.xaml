@@ -1,0 +1,63 @@
+<Window x:Class="LibraryWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:"
+ Title="{DynamicResource Loc.Library}" Width="1040" Height="710" MinWidth="760" MinHeight="500"
+ WindowStartupLocation="CenterOwner" Background="{x:Static c:Palette.Ground}" Foreground="{x:Static c:Palette.Ink}"
+ FontFamily="Segoe UI Variable Text, Segoe UI, Malgun Gothic" FontSize="14">
+ <Window.Resources>
+  <ResourceDictionary>
+   <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="Theme.xaml"/></ResourceDictionary.MergedDictionaries>
+   <Style TargetType="Button" BasedOn="{StaticResource soft}">
+    <Setter Property="Margin" Value="0,0,7,5"/><Setter Property="Padding" Value="12,0"/>
+   </Style>
+   <Style TargetType="TabItem"><Setter Property="Padding" Value="18,9"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+  </ResourceDictionary>
+ </Window.Resources>
+ <DockPanel Margin="22">
+  <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Loc.Library}" FontSize="24" FontWeight="Bold" Margin="0,0,0,14"/>
+  <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+   <Button Name="CancelRun" DockPanel.Dock="Right" Click="Cancel" Content="{DynamicResource Loc.Cancel}" Visibility="Collapsed"/>
+   <TextBlock Name="Feedback" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+  </DockPanel>
+  <TabControl Name="Pages" BorderBrush="{x:Static c:Palette.Line}">
+   <TabItem Header="{DynamicResource Loc.Cases}">
+    <Grid Margin="14">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition/></Grid.ColumnDefinitions>
+     <DockPanel Margin="0,0,14,0">
+      <WrapPanel DockPanel.Dock="Top">
+       <Button Click="New" Content="{DynamicResource Loc.NewCase}"/>
+       <Button Click="Import" Content="{DynamicResource Loc.ImportCase}"/>
+      </WrapPanel>
+      <ListBox Name="Cases" DisplayMemberPath="Label" SelectionChanged="SelectCase" AutomationProperties.Name="{DynamicResource Loc.Cases}"/>
+     </DockPanel>
+     <DockPanel Grid.Column="1">
+      <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Loc.EditHint}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+      <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+       <Button Click="Save" Content="{DynamicResource Loc.SaveCase}"/>
+       <Button Click="Export" Content="{DynamicResource Loc.ExportCase}"/>
+       <Button Click="Review" Content="{DynamicResource Loc.RunCase}" Style="{StaticResource main}"/>
+      </WrapPanel>
+      <TextBox Name="Editor" FontFamily="Cascadia Mono, Consolas" Padding="12" AcceptsReturn="True" AcceptsTab="False"
+       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource Loc.EditHint}"/>
+     </DockPanel>
+    </Grid>
+   </TabItem>
+   <TabItem Header="{DynamicResource Loc.Runs}">
+    <DockPanel Margin="16">
+     <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Loc.RunsHint}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <Button DockPanel.Dock="Right" Click="Reload" Content="{DynamicResource Loc.Reload}"/>
+      <TextBox Name="Filter" Margin="0,0,10,5" VerticalContentAlignment="Center" Padding="8,0" TextChanged="Search" AutomationProperties.Name="{DynamicResource Loc.FindRun}" ToolTip="{DynamicResource Loc.FindRun}"/>
+     </DockPanel>
+     <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <Button Click="Open" Content="{DynamicResource Loc.OpenRun}"/>
+      <Button Click="Compare" Content="{DynamicResource Loc.CompareRuns}"/>
+      <Button Click="Images" Content="{DynamicResource Loc.DiffImage}"/>
+      <Button Click="ExportSummary" Content="{DynamicResource Loc.HistoryExport}"/>
+     </WrapPanel>
+     <TextBox Name="Detail" DockPanel.Dock="Bottom" Height="92" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="8" IsReadOnly="True" AutomationProperties.Name="{DynamicResource Loc.CompareRuns}"/>
+     <ListBox Name="History" SelectionMode="Multiple" DisplayMemberPath="Label" AutomationProperties.Name="{DynamicResource Loc.Runs}"/>
+    </DockPanel>
+   </TabItem>
+  </TabControl>
+ </DockPanel>
+</Window>

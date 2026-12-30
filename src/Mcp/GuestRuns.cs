@@ -4,7 +4,7 @@ using System.Text.Json;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
-public sealed record ScenarioTarget(string backend,ScenarioInput[]? inputs=null);
+
 
 public sealed partial class DesktopTools
 {
@@ -27,11 +27,18 @@ public sealed partial class DesktopTools
     [McpServerTool(Name="scenario_matrix"),Description("Replay one reviewed scenario sequentially on 2 or 3 distinct dashboard-approved connected targets. Use backend Child, Sandbox or HyperV and per-target inputs as for scenario_run. First target is the baseline. Returns summaries and differences, without pixels. Requires user opt-in.")]
     public static async Task<string> Matrix(Guid id,ScenarioTarget[] targets,CancellationToken cancellationToken){
         if(targets is not {Length:2 or 3})throw new ArgumentException("Supply two or three targets");
+        return await ReplayTargets(id,targets,null,cancellationToken);
+    }
+    internal static async Task<string> ReplayTargets(Guid id,ScenarioTarget[] targets,DashboardReplay? review,CancellationToken cancellationToken){
+        bool matrix=targets is {Length:2 or 3};
+        if(!matrix && (review==null || targets is not {Length:1}))throw new InvalidDataException();
         if(!await Gate.WaitAsync(0,cancellationToken))throw new InvalidOperationException("Busy");
         try{
             var routes=Routes.Load();
-            if(!routes.Matrix)throw new UnauthorizedAccessException("Enable multi-environment runs in the dashboard");
+            if(matrix && !routes.Matrix)throw new UnauthorizedAccessException("Enable multi-environment runs in the dashboard");
             var template=LoadTemplate(id);
+            if(review!=null && (review.Revision!=routes.Revision || review.Digest!=template.Digest()))
+                throw new InvalidOperationException("Selection or template changed");
             var policy=DesktopPolicy.Load();
             var plans=new Dictionary<Backend,Step[]>();
             int child=Child();
@@ -39,8 +46,9 @@ public sealed partial class DesktopTools
                 if(target==null || !Enum.TryParse<Backend>(target.backend,out var kind) ||
                    !Enum.IsDefined(kind) || kind.ToString()!=target.backend || plans.ContainsKey(kind))
                     throw new ArgumentException("Supply distinct Child, Sandbox or HyperV targets");
+                if(!matrix && kind!=routes.Selected)throw new UnauthorizedAccessException();
                 if(kind!=Backend.Child)Ready(routes.Require(kind));
-                else if(routes.MatrixChild!=child || child==0 || File.Exists(Pause(child)))throw new InvalidOperationException("Child unavailable");
+                else if(matrix && routes.MatrixChild!=child || child==0 || File.Exists(Pause(child)))throw new InvalidOperationException("Child unavailable");
                 var steps=template.Bind(target.inputs);
                 Step.ValidateBatch(steps,true);
                 policy.Target(kind).CheckAll(steps,kind!=Backend.Child);
@@ -54,8 +62,9 @@ public sealed partial class DesktopTools
                 if(plans.ContainsKey(Backend.Child) && (Child()!=child || File.Exists(Pause(child))))
                     throw new OperationCanceledException("Child session changed");
                 var runId=Guid.NewGuid();
-                await Execute(routes,kind,steps,cancellationToken,true,runId);
+                await Execute(routes,kind,steps,cancellationToken,matrix,runId);
                 var summary=ReadLocal<RunSummary>(Path.Combine(Bin,runId.ToString(),"summary.json"));
+                Exchange.Write(Path.Combine(Bin,runId.ToString(),"scenario.json"),new {id});
                 runs.Add(new {runId,summary,difference=first==null?null:RunSummary.Compare(first,summary)});
                 first??=summary;
             }

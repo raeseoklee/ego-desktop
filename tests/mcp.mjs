@@ -1,7 +1,7 @@
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {join} from 'node:path';
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {renameSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
 import {once} from 'node:events';
 import {tmpdir} from 'node:os';
@@ -54,7 +54,7 @@ try {
   const list=await rpc('tools/list',{});
   console.log(list.tools.map(t=>t.name));
   for (const name of ['session_status','session_start','session_resize','session_check','session_handoff','desktop_run',
-    'scenario_save','scenario_list','scenario_run','scenario_matrix','compare_runs']) {
+    'scenario_save','scenario_list','scenario_run','scenario_matrix','run_details','compare_runs']) {
     assert(list.tools.some(t=>t.name===name),`Missing MCP tool: ${name}`);
   }
   if (loop) await workerMatrix();
@@ -305,16 +305,33 @@ async function environments(json,id){
     assert.equal(runs[1].difference.durationDeltaMs,100);
     assert.equal(runs[1].difference.outcomeChanged,true);
     assert.match(readFileSync(join(bin,runs[0].runId,'report.html'),'utf8'),/&lt;script&gt;/);
+    const info=await json('run_details',{runId:runs[1].runId});
+    assert.equal(info.failedOperation,'assert_element');
+    const digest=createHash('sha256').update(readFileSync(join(bin,'scenarios',id+'.json'))).digest('hex').toUpperCase();
+    const dashboard=async Digest=>{
+      const proc=spawn(join(bin,'EgoDesktop.Mcp.exe'),['--replay'],{windowsHide:true,stdio:['pipe','pipe','inherit']});
+      let response='';
+      proc.stdout.on('data',data=>response+=data);
+      proc.stdin.write(JSON.stringify({Id:id,Digest,Revision:links[0].Machine,Targets:targets})+'\n');
+      const [code]=await once(proc,'exit');
+      return {code,response};
+    };
+    assert.notEqual((await dashboard('wrong')).code,0);
+    const replay=await dashboard(digest);
+    assert.equal(replay.code,0);
+    assert.equal(JSON.parse(replay.response).runs.length,2);
+    assert.equal(sent.size,4);
+    console.log('PASS reviewed desktop replay and rejected stale digest');
     revoke=true;
     await assert.rejects(tool('scenario_matrix',{id,targets}));
-    assert.equal(sent.size,3);
+    assert.equal(sent.size,5);
     assert(!existsSync(join(folder(links[0]),'in','request.json')));
     assert(!existsSync(join(folder(links[1]),'in','request.json')));
     select(true);
     assert.equal((await json('session_handoff')).control,'user');
     await assert.rejects(tool('scenario_matrix',{id,targets}));
     await assert.rejects(tool('scenario_run',{id,inputs:targets[0].inputs}));
-    assert.equal(sent.size,3);
+    assert.equal(sent.size,5);
     console.log('PASS approved matrix, in-flight revocation, preflight, per-target inputs, comparison, handoff');
   }finally{clearInterval(relay);rmSync(join(bin,'environments.json'));}
 }
