@@ -17,6 +17,8 @@ sealed record DesktopPolicy
     public required bool MaskPasswords {get;init;}
     public required int KeepDays {get;init;}
     public required string[] Apps {get;init;}
+    public string[] GuestApps {get;init;}=[];
+    public DesktopPolicy ForGuest()=>this with {Apps=GuestApps,GuestApps=[]};
     public static DesktopPolicy Legacy => new(){Mode=AccessMode.Full,Images=ImageScope.Desktop,
         Recording=true,MaskPasswords=false,KeepDays=0,Apps=[]};
     public static DesktopPolicy Locked => new(){Mode=AccessMode.Observe,Images=ImageScope.Off,
@@ -39,6 +41,8 @@ sealed record DesktopPolicy
     public void Validate()
     {
         if(!Enum.IsDefined(Mode) || !Enum.IsDefined(Images) || KeepDays is <0 or >3650 ||
+            GuestApps==null || GuestApps.Length>128 || GuestApps.Any(p=>string.IsNullOrWhiteSpace(p) ||
+                !Path.IsPathFullyQualified(p) || p.Length<4 || p[1]!=':' || p.IndexOf(':',2)>=0 || !p.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)) ||
             Apps==null || Apps.Length>128 || Apps.Any(p=>string.IsNullOrWhiteSpace(p) || !Path.IsPathFullyQualified(p)) ||
             (Images==ImageScope.Desktop && (Mode!=AccessMode.Full || MaskPasswords)) ||
             (Images==ImageScope.Off && Recording))
@@ -91,14 +95,18 @@ sealed record DesktopPolicy
             || (key.Length==1 && key[0] is >= 'A' and <= 'Z')
             || (key.Length==2 && key[0]=='D' && char.IsAsciiDigit(key[1]));
     }
-    public void Check(Step step)
+    public void Check(Step step,bool remote=false)
     {
         if(Mode==AccessMode.Observe && !step.ReadOnly)
             throw new UnauthorizedAccessException("Observe mode blocks input and launches");
         if(step.op is "launch" or "start"){
             if(Mode!=AccessMode.Full && (!string.IsNullOrEmpty(step.args) || step.op=="start"))
                 throw new UnauthorizedAccessException("Restricted mode blocks arguments and background launches");
-            CheckApp(step.path);
+            if(remote && Mode!=AccessMode.Full){
+                // The guest checks the actual file, fixed drive, reparse points and process image.
+                if(!GuestApps.Contains(step.path,StringComparer.OrdinalIgnoreCase))
+                    throw new UnauthorizedAccessException("Guest path not approved");
+            }else CheckApp(step.path);
         }
         if(Mode==AccessMode.Restricted && step.op=="press" && !EditingChord(step.key))
             throw new UnauthorizedAccessException("Restricted mode supports editing and navigation keys only");
@@ -108,8 +116,8 @@ sealed record DesktopPolicy
         if(step.op=="capture" && Images!=ImageScope.Desktop)
             throw new UnauthorizedAccessException("Use capture_window under the current policy");
     }
-    public void CheckAll(Step[] steps)
+    public void CheckAll(Step[] steps,bool remote=false)
     {
-        foreach(var step in steps)Check(step);
+        foreach(var step in steps)Check(step,remote);
     }
 }

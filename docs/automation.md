@@ -2,6 +2,8 @@
 
 **English** | [한국어](automation.ko.md) · [Setup](../GUIDE.md)
 
+In the 0.4.0 development build, ordinary calls use the desktop selected in the dashboard. Read `backend`, `control`, `resolution`, `resize` and `matrix` with `session_status`. For `scenario_matrix`, see [Environment use cases and scenario comparison](environments.md).
+
 ## Choose access first
 
 Open **Access & privacy** in the dashboard. Settings apply to this installation. Check `session_status` for `access`, `images`, `recording` and `maskPasswords`. MCP cannot edit these settings. A settings change or **Take over** interrupts work at the next checkpoint. Earlier actions remain in effect.
@@ -20,7 +22,7 @@ Testers usually do not need to write UI Automation (UIA) code. The Ego Desktop w
 
 Use **Observe only** with an approved running app. Ask your agent to check whether Save is enabled without pressing it. The examples show the arguments for `desktop_run`.
 
-1. Replace `1234` with the process ID (PID) of the app in the child session. A `snapshot` returns names, IDs, control types, bounds and enabled states without a screenshot.
+1. Replace `1234` with the process ID (PID) of the app on the selected desktop. A `snapshot` returns names, IDs, control types, bounds and enabled states without a screenshot.
 
 ```json
 {
@@ -52,7 +54,7 @@ The assertion fails if the button is disabled. An enabled button does not prove 
 | Standard Win32, Windows Forms or WPF control | Windows includes [UIA providers](https://learn.microsoft.com/windows/win32/winauto/uiauto-providersoverview) for standard controls. Check the actual app with `snapshot`. |
 | Several buttons have the same name | Use a unique `automationId`. You can combine the name and `controlType`. The worker stops if multiple elements match. |
 | A button is visible but `invoke` fails | Check whether the button is enabled and supports `InvokePattern`. If it has a clickable point, try `focus` followed by `click` with a selector. |
-| A custom grid or canvas appears as one element | If permitted, use `capture_window` to locate the cell. Convert crop coordinates to child-screen pixels before clicking. |
+| A custom grid or canvas appears as one element | If permitted, use `capture_window` to locate the cell. Convert crop coordinates to pixels on the selected desktop before clicking. |
 | Your own app needs cell-level tests | Expose each cell through UIA. Supply stable IDs and the required control patterns. See the [WPF custom control example](https://learn.microsoft.com/dotnet/desktop/wpf/controls/ui-automation-of-a-wpf-custom-control). |
 
 Check the target window and scroll position first. The worker excludes offscreen and password controls. A snapshot lists up to 512 elements. Ego Desktop has no built-in OCR. Image interpretation depends on the connected agent. Check coordinates again after the window moves or the resolution changes.
@@ -61,7 +63,7 @@ Check the target window and scroll position first. The worker excludes offscreen
 
 `desktop_run` returns a `runId` and text logs. Requested screenshots appear as PNG content blocks. For `attach`, include an absolute executable `path` to check the PID against the expected file.
 
-Call `desktop_run` with 1–64 steps. Begin with `launch` (absolute path) or `attach` (current child PID). The example uses the test fixture's controls. Substitute a real PID and IDs from `snapshot` before running. The target must be in the foreground for changes to elements. A batch has a 50-second worker timeout.
+Call `desktop_run` with 1–64 steps. Begin with `launch` (absolute path) or `attach` (current PID on that desktop). The example uses the test fixture's controls. Substitute a real PID and IDs from `snapshot` before running. The target must be in the foreground for changes to elements. A batch has a 50-second worker timeout.
 
 Use `{"op":"focus"}` after attaching or launching when the target needs foreground input. It can restore a minimized window. If Windows refuses activation, it may click the exposed title bar once after verifying the target and hit area. It stops if it cannot verify focus. Other operations still stop on lost focus. Observe mode blocks focus.
 
@@ -80,7 +82,7 @@ Use `{"op":"focus"}` after attaching or launching when the target needs foregrou
 
 - `snapshot` logs up to 512 elements. `find` takes an exact automationId or name. Add controlType such as Edit or ControlType.Edit to narrow the match. Ambiguous matches fail. The worker skips offscreen and password controls. An absent element may simply be inaccessible to UI Automation.
 - For `click`, supply a selector or both `x` and `y`. `invoke` and `set_value` require the corresponding UI Automation patterns. `assert_element` checks immediately. `wait_for` defaults to 5000 ms, up to 30000. States are visible, absent, enabled, disabled, checked, unchecked or value with text.
-- `move`, `right_click`, `double_click`, `scroll` and `drag` take x and y in child-screen pixels. Set `delta` in wheel notches. Use 1 to 120 for up and −1 to −120 for down. Drag to `toX` and `toY` in the same foreground window. The default duration is 350 ms. The maximum is 5000 ms.
+- `move`, `right_click`, `double_click`, `scroll` and `drag` take x and y in pixels on the selected desktop. Set `delta` in wheel notches. Use 1 to 120 for up and −1 to −120 for down. Drag to `toX` and `toY` in the same foreground window. The default duration is 350 ms. The maximum is 5000 ms.
 - Other steps include maximize, minimize, restore, type (text), press (key), wait (ms), capture_window, capture, record and stop_record. Whole-screen capture requires desktop access. Window capture crops screen pixels and can include overlapping windows. Optional masking only covers detected password fields. Retention of 0 days disables automatic cleanup. Cleanup targets completed reports and their generated files only.
 
 ## Save and replay

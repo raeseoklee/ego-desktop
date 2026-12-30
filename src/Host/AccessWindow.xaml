@@ -45,6 +45,8 @@
         <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{DynamicResource Loc.Apps}"/>
        </DockPanel>
        <ListBox Name="Apps" Height="60" BorderBrush="{x:Static c:Palette.Line}" AutomationProperties.Name="{DynamicResource Loc.Apps}"/>
+       <TextBlock Margin="0,10,0,4" TextWrapping="Wrap" Text="{DynamicResource Loc.GuestApps}"/>
+       <TextBox Name="GuestPaths" Height="58" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource Loc.GuestApps}"/>
       </StackPanel>
      </StackPanel>
     </Border>

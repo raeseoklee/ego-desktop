@@ -2,12 +2,12 @@
 
 **English** | [한국어](README.ko.md) · [Windows x64 installer](https://github.com/raeseoklee/ego-desktop/releases/latest) · [Setup](GUIDE.md) · [MCP reference](docs/automation.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md) · [llms.txt](llms.txt)
 
-Ego Desktop is a local Model Context Protocol (MCP) server for Windows desktop automation. An AI agent operates apps in a separate [Windows child session](https://learn.microsoft.com/windows/win32/termserv/child-sessions). You can keep typing and using your mouse on your own desktop.
+Ego Desktop is a local Model Context Protocol (MCP) server for Windows desktop automation. By default, an AI agent operates apps in a separate [Windows child session](https://learn.microsoft.com/windows/win32/termserv/child-sessions). You can keep typing and using your mouse on your own desktop.
 
 For example, the agent can look up stock levels in an inventory app while you write a report.
 
 > [!WARNING]
-> **Experimental.** Both desktops use the same Windows account. They share access to files, settings and credentials. The default **Full access** mode permits arbitrary programs and arguments. Select **Restricted** before connecting a trusted client. Use test data.
+> **Experimental.** Child and parent desktops use the same Windows account. They share access to files, settings and credentials. The default **Full access** mode permits arbitrary programs and arguments. Select **Restricted** before connecting a trusted client. Use test data.
 
 ## What can I ask my agent to do?
 
@@ -31,7 +31,7 @@ The screenshots use sample data. Click the preview to enlarge it.
 1. Download `EgoDesktop-<version>-win-x64.exe` from [GitHub Releases](https://github.com/raeseoklee/ego-desktop/releases/latest). The installer is unsigned. [Verify its origin](SECURITY.md#release-verification) before you run it.
 2. Install Ego Desktop for your account. The installer includes the .NET runtime. Open **Ego Desktop** from Start.
 3. Open **Access & privacy**. Select the apps that the agent can use. Set the capture and recording permissions.
-4. Select **Enable child sessions** if necessary. This changes a machine setting and requires administrator approval.
+4. Select **Child Session** under **Execution environment**. Select **Enable child sessions** if necessary. This changes a machine setting and requires administrator approval. For guests, see [Environment use cases and scenario comparison](docs/environments.md).
 5. Select **Start session**. If Windows asks you to sign in, use the Windows dialog. Select **Test connection** to check the resolution.
 6. Copy the JSON, TOML or command path from **MCP server · stdio**. [Configure your MCP client](GUIDE.md#connect-an-mcp-client) and restart it.
 
@@ -44,10 +44,11 @@ Try this request first. It does not require a screenshot or keyboard input.
 | Task | MCP tools | Result |
 | --- | --- | --- |
 | Check or connect | `session_status`, `session_start`, `session_check` | Read permissions, session IDs and control state. Verify the actual resolution. |
-| Change the test display | `session_resize` | Set the pixel dimensions while the session is idle. |
+| Change the test display | `session_resize` | Set the pixel dimensions of an idle Child Session. |
 | Operate an app | `desktop_run` | Launch or attach, find controls, click, type, scroll, drag, assert conditions and capture evidence. |
 | Ask for user input | `session_handoff` | Request manual control. Only the user can return control to the agent. |
 | Repeat a test | `scenario_save`, `scenario_list`, `scenario_run` | Review saved steps and supply fresh inputs for each run. |
+| Compare desktops | `scenario_matrix` | Replay a saved scenario across approved connections. Compare each result with the first. |
 | Compare results | `compare_runs` | Compare outcomes, steps, duration and frame counts. Review images separately. |
 
 See the [step reference and replay example](docs/automation.md). The server uses local standard input and output. It opens no network listener. Your MCP client can send results to a remote model.
@@ -100,18 +101,17 @@ We tested Windows 11 Pro for Workstations x64 with a local sign-in. Windows must
 
 ## Should I use a child session, Windows Sandbox or Hyper-V?
 
-**Use a child session for interactive MCP automation in the installed app.** You do not need a VM. The Sandbox and Hyper-V adapters require PowerShell scripts from the source repository.
+The 0.4.0 development build adds an environment selector to the installed dashboard. Version 0.3.0 supports Child through MCP. Real guest connections still need end-to-end validation.
 
 | Compare | Windows child session | Windows Sandbox | Hyper-V |
 | --- | --- | --- | --- |
-| Best use | Repeat app tests on your PC | Run a test in a disposable environment | Reproduce an issue on a specific Windows configuration |
-| Start | Dashboard or MCP | Script starts Sandbox inside a child session | Script connects to a running test VM |
-| Interactive MCP tools | Yes | No | No |
-| Mouse, keyboard, UIA and screenshots | Yes | Yes, via guest worker | Yes, via guest worker |
-| Ego Desktop preview and Take over | Yes | No guest control | No guest control |
-| Environment and data | Shares your account, files and settings | Closing Sandbox discards its state. Results on the host remain. | Changes can persist in the separate VM. |
+| Use case | Repeat a stock check while you work | Check the first launch on a clean desktop | Reproduce a customer issue on a specific Windows build |
+| Connect | Dashboard or MCP | Open a new Sandbox from the dashboard | Choose a running test VM and sign in |
+| Take over | Use the viewer | Wait for pause, then use the Sandbox window | Wait for pause, then use the VM console |
+| Resolution | Set in the dashboard or MCP | Set in guest, read in dashboard | Set in guest, read in dashboard |
+| Data | Shares your account and files | Closing Sandbox discards guest changes | Changes can persist in the VM |
 
-Each guest script runs one predefined batch. Local **Take over** cannot stop a running guest batch. See [guest requirements and examples](backends/README.md).
+**Save the test once and run it on several desktops.** Connect at least two and allow scenarios across connected desktops. Ask your agent, “Run the saved order search test on Child and the test VM. Compare the failed step and duration.” See [Environment use cases and scenario comparison](docs/environments.md) for MCP examples.
 
 ## How do updates work?
 

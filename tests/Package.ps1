@@ -10,6 +10,8 @@ function Test-EgoProductMetadata([System.IO.FileInfo]$File) {
     Write-Host "PASS $($File.Name) product metadata ($version)"
 }
 Test-EgoProductMetadata $exe
+powershell.exe -NoProfile -File "$PSScriptRoot/GuestBridge.ps1"
+if($LASTEXITCODE){throw 'PowerShell 5.1 file exchange failed'}
 if((Get-Content "$exe.sha256") -ne "$((Get-FileHash $exe).Hash)  $($exe.Name)"){throw 'Bad installer checksum'}
 $en=Get-Content src/Host/en.json -Raw | ConvertFrom-Json -AsHashtable
 $ko=Get-Content src/Host/ko.json -Raw | ConvertFrom-Json -AsHashtable
@@ -30,16 +32,22 @@ try {
         $result=Start-Process $exe.FullName -ArgumentList $argsList -WindowStyle Hidden -Wait -PassThru
         if($result.ExitCode -ne 0){throw "Setup failed: $($result.ExitCode)"}
         if((Get-Content "$dir/language.txt") -ne $language){throw "Unexpected language for $language"}
-        foreach($file in 'EgoDesktop.exe','Worker.exe','EgoDesktop.Mcp.exe','LICENSE','THIRD-PARTY-NOTICES.md','licenses/Packages.txt','licenses/MCP-LICENSE','licenses/Runtime-MIT.txt','PRIVACY.md','PRIVACY.ko.md'){
+        foreach($file in 'EgoDesktop.exe','Worker.exe','GuestWorker.exe','GuestBridge.ps1','EgoDesktop.Mcp.exe','LICENSE','THIRD-PARTY-NOTICES.md','licenses/Packages.txt','licenses/MCP-LICENSE','licenses/Runtime-MIT.txt','PRIVACY.md','PRIVACY.ko.md'){
             if(!(Test-Path "$dir/$file" -PathType Leaf)){throw "Missing $file"}
         }
-        foreach($name in 'EgoDesktop.exe','EgoDesktop.Mcp.exe','Worker.exe'){
+        foreach($name in 'EgoDesktop.exe','EgoDesktop.Mcp.exe','Worker.exe','GuestWorker.exe'){
             Test-EgoProductMetadata (Get-Item "$dir/$name")
         }
         $env:EGO_TEST_BIN=$dir
         node tests/mcp.mjs --offline
         if($LASTEXITCODE){throw "MCP failed for $language"}
         Write-Host "PASS $language setup and MCP discovery"
+        if($language -eq 'en' -and (Get-Process -Id $PID).SessionId -gt 0){
+            node tests/GuestLoop.mjs
+            if($LASTEXITCODE){throw 'Guest worker loop failed'}
+            node tests/mcp.mjs --guest-loop
+            if($LASTEXITCODE){throw 'MCP guest loop failed'}
+        }
         if($language -eq 'ko'){
             $policy='{"Mode":"Observe","Images":"Off","Recording":false,"MaskPasswords":true,"KeepDays":7,"Apps":[]}'
             Set-Content -LiteralPath "$dir/access.json" -Value $policy -NoNewline

@@ -32,6 +32,7 @@ partial class Home
 
     void OpenPreview(object sender,RoutedEventArgs e)
     {
+        if(selected!=Backend.Child){ExpandGuest();return;}
         if(!online || hostId<=0 || Resolution.HostId()!=hostId)return;
         try {File.WriteAllText("preview-"+hostId,"");}
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){Say(Loc.Text("Unavailable"));}
@@ -39,7 +40,8 @@ partial class Home
 
     void Draw(string typed)
     {
-        Comparison.Visibility=online || waiting?Visibility.Collapsed:Visibility.Visible;
+        GuestIdle.Visibility=selected!=Backend.Child && !online && !waiting?Visibility.Visible:Visibility.Collapsed;
+        Comparison.Visibility=selected!=Backend.Child || online || waiting?Visibility.Collapsed:Visibility.Visible;
         Screens.Visibility=online || waiting?Visibility.Visible:Visibility.Collapsed;
         Screens.IsEnabled=online;
         ExpandLabel.Visibility=online?Visibility.Visible:Visibility.Collapsed;
@@ -87,6 +89,7 @@ partial class Home
 
     void SyncFeed()
     {
+        if(selected!=Backend.Child)return;
         busy=working || manual;
         frameInterval=!IsActive?1000:ActivityLight.OnBattery?500:250;
         if(!online || !IsVisible || WindowState==WindowState.Minimized || child<=0){

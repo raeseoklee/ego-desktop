@@ -2,7 +2,7 @@
 
 **English** | [한국어](README.ko.md) · [Ego Desktop](../README.md)
 
-The PowerShell adapters run one batch in Windows Sandbox or a running Hyper-V test VM. MCP controls the local child session only. It does not receive VM credentials. Use only trusted test machines. The host stages a self-contained x64 worker using the .NET SDK. The guest does not require an SDK.
+The PowerShell adapters run one batch in Windows Sandbox or a running Hyper-V test VM. This page covers the source scripts only. For guest control through the 0.4.0 dashboard, see [Environment use cases and scenario comparison](../docs/environments.md). Use only trusted test machines. The host stages a self-contained x64 worker using the .NET SDK. The guest does not require an SDK.
 
 ## Windows Sandbox
 

@@ -2,6 +2,8 @@
 
 [English](automation.md) | **한국어** · [설치 안내](../GUIDE.ko.md)
 
+0.4.0 개발 버전에서 일반 명령은 대시보드에서 선택한 환경에만 적용됩니다. `session_status`로 `backend`, `control`, `resolution`, `resize`, `matrix`를 확인하세요. `scenario_matrix`로 같은 시나리오를 비교하는 방법은 [환경별 활용 사례와 시나리오 비교 방법](environments.ko.md)을 참고하세요.
+
 ## 먼저 권한을 선택하세요
 
 대시보드의 **권한 및 개인정보**에서 설치본별로 설정합니다. `session_status`로 access, images, recording, maskPasswords 값을 확인할 수 있습니다. MCP는 설정을 바꿀 수 없습니다. 설정을 변경하거나 **직접 제어**를 누르면 다음 확인 지점에서 중단됩니다. 이미 실행된 작업은 되돌아가지 않습니다.
@@ -20,7 +22,7 @@
 
 **관찰 전용**에서 이미 실행 중인 허용 앱을 대상으로 시험할 수 있습니다. 에이전트에게 “저장 버튼을 누르지 말고 활성화되어 있는지만 확인해 줘”라고 요청하세요. 아래 JSON은 에이전트가 `desktop_run`에 전달할 수 있는 예시입니다.
 
-1. 자식 세션에서 대상 앱의 프로세스 ID(PID)를 확인하세요. 아래 `1234`를 실제 PID로 바꾸세요. `snapshot`은 스크린샷 대신 화면 요소의 이름, ID, 종류, 위치와 활성 상태를 반환합니다.
+1. 선택한 환경에서 대상 앱의 프로세스 ID(PID)를 확인하세요. 아래 `1234`를 실제 PID로 바꾸세요. `snapshot`은 스크린샷 대신 화면 요소의 이름, ID, 종류, 위치와 활성 상태를 반환합니다.
 
 ```json
 {
@@ -52,7 +54,7 @@
 | 표준 Win32, Windows Forms, WPF 컨트롤 | Windows가 제공하는 [UIA 공급자](https://learn.microsoft.com/windows/win32/winauto/uiauto-providersoverview)를 통해 조회할 수 있습니다. 실제 앱의 `snapshot` 결과를 먼저 확인하세요. |
 | 같은 이름의 버튼이 여러 개 있음 | 고유한 `automationId`를 사용하세요. 이름과 `controlType`을 함께 지정해도 여러 개가 일치하면 워커가 멈춥니다. |
 | 버튼은 보이지만 `invoke`가 실패함 | 버튼이 활성 상태인지, 앱이 `InvokePattern`을 지원하는지 확인하세요. 클릭할 위치를 확인할 수 있으면 `focus` 후 요소를 지정해 `click`을 시도하세요. |
-| 직접 그린 표나 캔버스가 하나의 요소로만 보임 | 캡처를 허용한 경우 `capture_window`로 위치를 확인하세요. 좌표를 클릭할 때는 창 내부가 아닌 자식 화면의 원점을 기준으로 계산하세요. |
+| 직접 그린 표나 캔버스가 하나의 요소로만 보임 | 캡처를 허용한 경우 `capture_window`로 위치를 확인하세요. 좌표를 클릭할 때는 선택한 화면의 왼쪽 위를 원점으로 계산하세요. |
 | 직접 개발한 앱에서 셀 단위 검증이 필요함 | 앱에서 각 셀을 UIA 요소로 제공하고 고유한 ID와 필요한 동작을 구현하세요. [WPF 사용자 지정 컨트롤 예제](https://learn.microsoft.com/dotnet/desktop/wpf/controls/ui-automation-of-a-wpf-custom-control)를 참고하세요. |
 
 먼저 대상 창과 스크롤 위치를 확인하세요. 워커는 화면 밖에 있는 요소와 비밀번호 입력란을 조회 대상에서 제외합니다. `snapshot`은 최대 512개까지만 기록합니다. Ego Desktop에는 자체 OCR 기능이 없습니다. 이미지 해석은 연결한 에이전트의 기능에 따라 달라집니다. 해상도나 창 위치가 바뀌면 좌표를 다시 확인하세요.
@@ -61,7 +63,7 @@
 
 `desktop_run`은 `runId`와 실행 로그를 텍스트로 반환합니다. 요청한 스크린샷은 PNG 이미지로 반환합니다. `attach`에 실행 파일의 절대 경로를 `path`로 함께 지정하면 워커가 해당 PID의 실행 파일과 경로가 일치하는지 확인합니다.
 
-`desktop_run`에 1~64단계를 전달합니다. 첫 단계는 절대 경로를 지정하는 `launch` 또는 자식 세션의 현재 PID를 지정하는 `attach`입니다. 아래는 테스트 앱 기준 예시입니다. 실제 PID와 `snapshot`에서 확인한 요소 ID로 바꾸세요. 요소를 조작하려면 대상 창이 앞에 있어야 합니다. 워커의 작업 묶음 제한 시간은 50초입니다.
+`desktop_run`에 1~64단계를 전달합니다. 첫 단계는 절대 경로를 지정하는 `launch` 또는 선택한 환경의 현재 PID를 지정하는 `attach`입니다. 아래는 테스트 앱 기준 예시입니다. 실제 PID와 `snapshot`에서 확인한 요소 ID로 바꾸세요. 요소를 조작하려면 대상 창이 앞에 있어야 합니다. 워커의 작업 묶음 제한 시간은 50초입니다.
 
 전경 입력이 필요하면 앱 연결이나 실행 다음에 `{"op":"focus"}`를 넣으세요. 최소화된 창을 복원할 수 있으며 Windows가 활성화를 거부하면 대상 앱과 노출된 제목 표시줄을 확인한 뒤 한 번 클릭할 수 있습니다. 전경을 확인하지 못하면 중단합니다. 작업 도중 전경을 잃어도 입력을 중단합니다. 관찰 전용에서는 focus가 차단됩니다.
 
@@ -80,7 +82,7 @@
 
 - `snapshot`은 최대 512개 요소를 기록합니다. `find`는 정확한 automationId 또는 name으로 조회합니다. controlType에 Edit 또는 ControlType.Edit 등을 지정해 범위를 좁힐 수 있습니다. 여러 요소가 일치하면 실패합니다. 화면 밖이나 비밀번호 요소는 제외됩니다. absent는 UI 자동화로 접근할 수 없는 경우에도 성립합니다.
 - `click`에는 selector 또는 x와 y를 지정합니다. `invoke`와 `set_value`는 앱에서 해당 UI 자동화 패턴을 지원해야 합니다. `assert_element`는 즉시 확인하고 `wait_for`는 기본 5초, 최대 30초 기다립니다. 상태는 visible, absent, enabled, disabled, checked, unchecked 또는 text와 함께 쓰는 value입니다.
-- `move`, `right_click`, `double_click`, `scroll`, `drag`는 자식 화면 픽셀 기준 x와 y를 사용합니다. 스크롤할 때 `delta`에 휠 눈금 수를 지정하세요. 1부터 120까지는 위로, -1부터 -120까지는 아래로 움직입니다. 드래그는 같은 전경 창 안에서 `toX`, `toY`가 가리키는 지점까지 기본 350ms, 최대 5000ms 동안 이동합니다.
+- `move`, `right_click`, `double_click`, `scroll`, `drag`는 선택한 화면에서 픽셀 단위로 x와 y를 지정합니다. 스크롤할 때 `delta`에 휠 눈금 수를 지정하세요. 1부터 120까지는 위로, -1부터 -120까지는 아래로 움직입니다. 드래그는 같은 전경 창 안에서 `toX`, `toY`가 가리키는 지점까지 기본 350ms, 최대 5000ms 동안 이동합니다.
 - maximize, minimize, restore, type(text), press(key), wait(ms), capture_window, capture, record, stop_record도 지원합니다. 전체 캡처에는 전체 화면 권한이 필요합니다. 창 영역 캡처에는 겹친 다른 창이 보일 수 있고 가림 처리는 감지된 비밀번호 칸에만 적용됩니다. 보관 기간이 0일이면 자동 정리를 끕니다. 완료 보고서와 관련 생성 파일만 정리합니다.
 
 ## 저장과 재실행

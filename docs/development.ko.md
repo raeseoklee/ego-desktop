@@ -56,3 +56,20 @@ MCP 재실행 시험은 `-BuildOnly`로 테스트 앱을 빌드한 뒤 진행합
 PowerShell 7, Node.js 22 이상, Inno Setup 6.7.3과 [빌드 작업에 지정한 SDK](../.github/actions/build-installer/action.yml)를 사용하세요. 설치 파일을 만들 때마다 새 폴더를 사용하므로 개인 보고서와 테스트 결과가 섞이지 않습니다.
 
 [Windows 설치 파일 워크플로](../.github/workflows/windows.yml)는 main에 변경 사항을 푸시하거나 풀 리퀘스트를 열면 빌드와 임시 설치 검사를 실행합니다. 이때는 설치 파일을 공개하지 않습니다. 실제 세션 시험을 마치고 main 검사가 통과하면 최신 커밋과 `Directory.Build.props`의 버전을 확인하세요. **버전에 맞는 새 정식 태그를 푸시하면 릴리스가 자동으로 공개됩니다.** [배포 전 확인 사항](../SECURITY.ko.md)을 참고하세요.
+
+## 게스트 연결 검증
+
+데스크톱 앱을 빌드하면 x64 런타임을 포함한 `GuestWorker.exe`와 `GuestBridge.ps1`이 함께 생성됩니다. 설치한 앱은 이 파일들을 사용합니다. 저장소의 `backends` 스크립트는 별도로 실행합니다.
+
+`EGO_TEST_BIN`에 패키지의 실행 파일이 있는 폴더를 지정하세요. Windows에 로그인한 상태에서 아래 명령을 실행하세요. VM에 연결하거나 Sandbox를 시작하지 않습니다. 사용자 화면에 입력을 보내거나 화면을 캡처하지도 않습니다.
+
+```powershell
+powershell.exe -NoProfile -File tests/GuestBridge.ps1
+node tests/mcp.mjs --offline
+node tests/GuestLoop.mjs
+node tests/mcp.mjs --guest-loop
+```
+
+첫 번째 테스트는 Windows PowerShell 5.1에서 파일 교환 부분을 실행합니다. MCP 오프라인 테스트는 게스트 응답을 모의로 만들어 실행 도중 권한을 해제했을 때의 동작을 확인합니다. 나머지 두 테스트는 임시 폴더에서 패키지의 워커를 실행합니다. 해상도 측정, 일시 정지와 재개, 존재하지 않는 프로세스 ID 처리, 실패 결과 두 건의 비교를 확인합니다. 이 테스트만으로 VM 인증이나 실제 화면 표시를 검증할 수는 없습니다.
+
+배포 전에는 [테스트 전용 환경](environments.ko.md)에서 각 환경의 연결, 미리보기 비율, 입력과 캡처, 실행 도중 직접 제어, 제어권 반환과 연결 종료를 확인하세요. 대시보드를 닫으면 게스트 작업이 멈추는지도 확인하세요. 한 환경에서만 의도적으로 검사를 실패하게 만든 뒤 결과를 비교하세요. 연결을 끊어도 VM은 계속 실행되고 Sandbox 창을 닫으면 그 안의 변경 사항이 사라져야 합니다.

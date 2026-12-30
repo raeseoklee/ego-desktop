@@ -4,6 +4,10 @@
 
 This policy covers the Ego Desktop Windows application, local MCP server and optional guest scripts. The project does not operate a telemetry endpoint, receive automatic crash reports or upload your sessions to its maintainer.
 
+## Dashboard guest connections
+
+The 0.4.0 development build saves the selected environment and connection metadata in `environments.json` in the app directory. The `guests` folder carries steps, input values, guest policy, status, preview frames and results. Hyper-V uses PowerShell Direct to copy the worker and task files to a guest temporary folder. The app does not save the Windows prompt password in settings or send it to MCP. Live previews are unmasked. Interrupted connections can leave temporary files. Report cleanup does not cover transfer directories or guest temporary files.
+
 ## Who can see your data
 
 - Automatic update checks are enabled by default. The dashboard and tray host share a local cache of public release metadata for 24 hours. Checks contact GitHub with your IP address and the EgoDesktop user agent. They send no screenshots, account identifiers or task data. Click the dashboard version to disable automatic checks. Manual checks still contact GitHub. Choosing to install downloads the installer to a temporary folder from GitHub and its asset hosts.

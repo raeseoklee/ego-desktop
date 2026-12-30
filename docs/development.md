@@ -58,3 +58,20 @@ Use PowerShell 7, Node.js 22 or later, Inno Setup 6.7.3 and the [pinned SDK](../
 The [Windows workflow](../.github/workflows/windows.yml) builds and tests pushes to main and pull requests. It checks both setup languages and MCP discovery without a child desktop. Ordinary builds do not publish installers.
 
 Complete interactive tests. Wait for main to pass. Confirm the version in `Directory.Build.props`. **Pushing the matching new stable tag at the tip of main publishes the release automatically.** See the [release checks](../SECURITY.md#release-maintainers).
+
+## Test guest connections
+
+The desktop build also publishes a self-contained x64 `GuestWorker.exe` and copies `GuestBridge.ps1`. The installed dashboard uses these files. The source scripts in `backends` remain separate.
+
+Set `EGO_TEST_BIN` to the folder with the packaged binaries. Run the following commands on Windows in an interactive session. They do not connect to a VM, start Sandbox, inject input or capture your desktop.
+
+```powershell
+powershell.exe -NoProfile -File tests/GuestBridge.ps1
+node tests/mcp.mjs --offline
+node tests/GuestLoop.mjs
+node tests/mcp.mjs --guest-loop
+```
+
+The bridge test runs the file exchange block locally under Windows PowerShell 5.1. Offline MCP tests simulate guest replies and revoke approval during replay. The loop tests run packaged workers in temporary directories. They check screen dimensions, pause and resume, a missing PID and comparison of two STOP results. These checks do not validate Windows authentication or rendering in a VM.
+
+Before release, use [dedicated desktops](environments.md). On each, check connection, preview scaling, input, capture, pause during a batch, manual return and disconnect. Check that closing the dashboard stops guest work. Compare a successful and a deliberately failing assertion on different targets. Confirm that the VM stays running and that closing Sandbox removes guest state.

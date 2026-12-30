@@ -24,6 +24,13 @@
    </Viewbox>
    <TextBlock Name="Hint" Grid.Row="1" Margin="0,7,0,0" MinHeight="44" Foreground="{x:Static c:Palette.Sub}" TextWrapping="Wrap" LineHeight="22" LineStackingStrategy="BlockLineHeight"/>
    <c:ScreenComparison x:Name="Comparison" Grid.Row="2" Margin="4,16,4,20"/>
+   <Border Name="GuestIdle" Grid.Row="2" Margin="0,16,0,20" CornerRadius="12" Background="{x:Static c:Palette.Sheet}" Visibility="Collapsed">
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="325" Margin="16">
+     <Path Data="M2,2 H58 V38 H2 Z M30,38 V48 M18,48 H42" StrokeThickness="3" Stroke="{x:Static c:Palette.Agent}" StrokeLineJoin="Round" HorizontalAlignment="Center"/>
+     <TextBlock Text="{Binding SelectedItem, ElementName=Target}" HorizontalAlignment="Center" Margin="0,16,0,6" FontSize="19" FontWeight="SemiBold"/>
+     <TextBlock Text="{DynamicResource Loc.GuestWarning}" TextAlignment="Center" Style="{StaticResource about}"/>
+    </StackPanel>
+   </Border>
    <Button Name="Screens" Grid.Row="2" Visibility="Collapsed" Margin="0,16,0,20" Click="OpenPreview"
            FocusVisualStyle="{StaticResource focus}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
     <Button.Template>
@@ -91,9 +98,18 @@
       <DockPanel>
        <Button Name="SwitchLanguage" DockPanel.Dock="Right" Click="ChangeLanguage" Style="{StaticResource text}"
                Height="28" Padding="8,0" ToolTip="{DynamicResource Loc.Language}" AutomationProperties.Name="{DynamicResource Loc.Language}"/>
-       <TextBlock Text="{DynamicResource Loc.Resolution}" Style="{StaticResource heading}" VerticalAlignment="Center"/>
+       <TextBlock Text="{DynamicResource Loc.Environment}" Style="{StaticResource heading}" VerticalAlignment="Center"/>
       </DockPanel>
-      <TextBlock Style="{StaticResource about}" Text="{DynamicResource Loc.ResolutionHint}"/>
+      <ComboBox Name="Target" Height="36" Padding="9,5" Margin="0,8,0,4" AutomationProperties.Name="{DynamicResource Loc.Environment}"/>
+      <DockPanel Name="VmRow" Margin="0,5,0,4">
+       <Button DockPanel.Dock="Right" Style="{StaticResource soft}" Click="ListMachines" Content="{DynamicResource Loc.Reload}" Margin="6,0,0,0"/>
+       <ComboBox Name="Machines" DisplayMemberPath="Name" Padding="6,4" VerticalContentAlignment="Center" AutomationProperties.Name="Hyper-V"/>
+      </DockPanel>
+      <TextBlock Name="TargetsList" Style="{StaticResource about}"/>
+      <CheckBox Name="Multi" Click="AllowMatrix" Content="{DynamicResource Loc.Multi}" Margin="0,0,0,16"/>
+      <TextBlock Text="{DynamicResource Loc.Resolution}" Style="{StaticResource heading}"/>
+      <TextBlock Name="NativeSize" Style="{StaticResource about}"/>
+      <TextBlock Name="SizeHelp" Style="{StaticResource about}" Text="{DynamicResource Loc.ResolutionHint}"/>
       <Grid Name="SizeRow" Background="Transparent" ToolTipService.ShowOnDisabled="True">
        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
        <ComboBox Name="Sizes" Style="{StaticResource combo}" AutomationProperties.Name="{DynamicResource Loc.Resolution}"/>

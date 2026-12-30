@@ -159,7 +159,7 @@ internal static class Updates
     }
     public static bool Busy()
     {
-        if(Resolution.HostId()!=0)return true;
+        if(Resolution.HostId()!=0 || Routes.Load().Guests.Length>0)return true;
         foreach(string name in new[]{"EgoDesktop.Mcp","Worker"}){
             foreach(var p in Process.GetProcessesByName(name)){
                 using(p){

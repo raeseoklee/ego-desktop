@@ -2,12 +2,13 @@
 
 > Ego Desktop is an experimental local Model Context Protocol (MCP) server for Windows x64. An AI agent uses Windows apps in a child session while the user works on the parent desktop.
 
-The server uses stdio and controls one local child session. Both desktops share Windows account privileges, files and credentials. Full access is the default. Review the access policy before running apps or collecting screenshots. Only the user can return control after a handoff.
+The server uses stdio. Version 0.3.0 controls one local child session. The 0.4.0 development build adds dashboard connections for Windows Sandbox and Hyper-V and the scenario_matrix tool for sequential replay and comparison. Guest support needs real-device validation. The child and parent desktops share Windows account privileges, files and credentials. Full access is the default. Review the access policy before running apps or collecting screenshots. Only the user can return control after a handoff.
 
 These documents describe the main branch. Check the installed version and the published release before assuming a feature is available.
 
 ## Start here
 
+- [Environment use cases and scenario_matrix](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/docs/environments.md)
 - [Use cases, environment comparison and MCP tools](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/README.md)
 - [Windows installation and MCP client configuration](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/GUIDE.md)
 - [Security model and release verification](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/SECURITY.md)
@@ -17,6 +18,7 @@ These documents describe the main branch. Check the installed version and the pu
 
 ## 한국어 문서
 
+- [환경별 활용 사례와 시나리오 비교](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/docs/environments.ko.md)
 - [사용 예시와 자식 세션·Sandbox·Hyper-V 비교](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/README.ko.md)
 - [설치, MCP 연결과 문제 해결](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/GUIDE.ko.md)
 - [보안과 설치 파일 검증](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/SECURITY.ko.md)

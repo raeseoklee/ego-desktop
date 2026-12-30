@@ -12,7 +12,7 @@ internal sealed record Template(string title,Step[] steps,int[] arguments)
         if(string.IsNullOrWhiteSpace(title) || title.Length>80 || title.Any(char.IsControl))
             throw new ArgumentException("Use a title of 1 to 80 printable characters");
         Step.ValidateBatch(steps,true);
-        DesktopPolicy.Load().CheckAll(steps);
+        DesktopPolicy.Load().CheckAll(steps,Routes.Load().Selected!=Backend.Child);
         var arguments=steps.Select((s,i)=>(s,i)).Where(p=>p.s.op=="launch" && !string.IsNullOrEmpty(p.s.args))
             .Select(p=>p.i+1).ToArray();
         var stripped=steps.Select(s=>s with {

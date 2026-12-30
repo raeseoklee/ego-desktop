@@ -45,25 +45,29 @@ public sealed partial class DesktopTools
 
     private static string Pause(int id) => Path.Combine(Bin, $"session-{id}.pause");
 
-    [McpServerTool(Name = "session_status", ReadOnly = true), Description("Check child session and control owner. Never act during user control.")]
+    [McpServerTool(Name = "session_status", ReadOnly = true), Description("Check selected environment and control owner. Never act during user control.")]
     public static string Status()
     {
-        int id = Child();
+        var routes=Routes.Load();
         var policy=DesktopPolicy.Load();
+        if(routes.Selected!=Backend.Child)return GuestInfo(routes,policy);
+        int id = Child();
         return JsonSerializer.Serialize(new
         {
             access=policy.Mode.ToString(),images=policy.Images.ToString(),recording=policy.Recording,maskPasswords=policy.MaskPasswords,
-            parent = Parent,
+            backend="Child",matrix=routes.Matrix,resize=true,parent = Parent,
             child = id,
             resolution=Resolution.Read(id==0?"resolution.txt":"display-"+Resolution.HostId()).ToString(),
             control = id == 0 ? "offline" : File.Exists(Pause(id)) ? "user" : "agent"
         });
     }
 
-    [McpServerTool(Name = "session_start"), Description("Connect the hidden local child desktop. Windows may request authentication.")]
+    [McpServerTool(Name = "session_start"), Description("Connect Child or verify the guest already connected by the user. Windows may request authentication.")]
     public static async Task<string> Start(CancellationToken cancellationToken)
     {
         DesktopPolicy.Load();
+        var routes=Routes.Load();
+        if(routes.Selected!=Backend.Child){routes.Require(routes.Selected);return Status();}
         if (Child() != 0) return Status();
         using var process=Process.Start(new ProcessStartInfo(Path.Combine(Bin,"EgoDesktop.exe"),"--background"){
             UseShellExecute=true, WindowStyle=ProcessWindowStyle.Hidden
@@ -79,6 +83,7 @@ public sealed partial class DesktopTools
     [McpServerTool(Name="session_resize"), Description("Change the child desktop's actual pixel dimensions. Requires an idle agent-controlled desktop. Coordinates change. Take a fresh snapshot afterwards.")]
     public static async Task<string> Resize(int width,int height,CancellationToken cancellationToken)
     {
+        if(Routes.Load().Selected!=Backend.Child)throw new InvalidOperationException("Guest size is managed in the guest console");
         if(DesktopPolicy.Load().Mode==AccessMode.Observe)throw new UnauthorizedAccessException("Observe mode blocks resizing");
         if(!Resolution.Try($"{width}x{height}",out var size)) throw new ArgumentException("Unsupported display size");
         if(!await Gate.WaitAsync(0,cancellationToken)) throw new InvalidOperationException("Busy");
@@ -93,45 +98,58 @@ public sealed partial class DesktopTools
             return Status();
         } finally {Gate.Release();}
     }
-    [McpServerTool(Name="session_check"), Description("Verify that a worker in the child session sees the requested pixel size without capturing a screen or sending input.")]
+    [McpServerTool(Name="session_check"), Description("Verify that a worker in the selected desktop sees the reported pixel size without capturing a screen or sending input.")]
     public static async Task<string> Check(CancellationToken cancellationToken)
     {
         if(!await Gate.WaitAsync(0,cancellationToken)) throw new InvalidOperationException("Busy");
         CallToolResult result;
-        try { result=await RunWorker([new Step("measure")], cancellationToken); }
+        Routes routes;
+        try { routes=Routes.Load(); result=await Execute(routes,routes.Selected,[new Step("measure")],cancellationToken,false); }
         finally { Gate.Release(); }
-        var expected=Resolution.Read("display-"+Resolution.HostId());
+        var state=routes.Link(routes.Selected)?.Status();
+        var expected=routes.Selected==Backend.Child?Resolution.Read("display-"+Resolution.HostId()).ToString():$"{state?.Width}x{state?.Height}";
         if (result.IsError==true || result.Content[0] is not TextContentBlock t || !t.Text.Contains("pixels="+expected+";"))
-            throw new InvalidOperationException("Child display check failed");
+            throw new InvalidOperationException("Display check failed");
         return expected.ToString();
     }
 
-    [McpServerTool(Name = "session_handoff"), Description("Request manual control for the user. Opens the child window. Only the user can return control.")]
+    [McpServerTool(Name = "session_handoff"), Description("Request manual control for the user. For guests wait for dashboard confirmation. Only the user can return control.")]
     public static string HandOff()
     {
         int id = Child();
+        var routes=Routes.Load();
+        if(routes.Matrix){
+            foreach(var guest in routes.Guests)File.WriteAllText(guest.Pause,"user");
+            if(id>0 && id==routes.MatrixChild)File.WriteAllText(Pause(id),"user");
+            return Status();
+        }
+        if(routes.Selected!=Backend.Child){
+            File.WriteAllText(routes.Require(routes.Selected).Pause,"user");
+            return Status();
+        }
         if (id == 0) throw new InvalidOperationException("Session offline");
         File.WriteAllText(Pause(id), "user");
         return Status();
     }
 
-    [McpServerTool(Name = "desktop_run"), Description("Run 1–64 ordered child desktop steps. Start with launch(path,args) or attach(pid). Use focus after launch/attach before foreground actions. It may restore the window and click its exposed title bar. Use maximize/minimize/restore, snapshot, move/click/right_click/double_click(x,y), scroll(x,y,delta signed notches, positive up), drag(x,y,toX,toY,ms), type(text), press(key), wait(ms), record/stop_record, capture_window or capture (whole screen). find/click/invoke/set_value(text)/assert_element/wait_for(ms) take selector {automationId or name, optional controlType}. State: visible, absent, enabled, disabled, checked, unchecked or value with text. Coordinates are child pixels. Check session_status for local permissions.")]
+    [McpServerTool(Name = "desktop_run"), Description("Run 1–64 ordered selected desktop steps. Start with launch(path,args) or attach(pid). Use focus after launch/attach before foreground actions. It may restore the window and click its exposed title bar. Use maximize/minimize/restore, snapshot, move/click/right_click/double_click(x,y), scroll(x,y,delta signed notches, positive up), drag(x,y,toX,toY,ms), type(text), press(key), wait(ms), record/stop_record, capture_window or capture (whole screen). find/click/invoke/set_value(text)/assert_element/wait_for(ms) take selector {automationId or name, optional controlType}. State: visible, absent, enabled, disabled, checked, unchecked or value with text. Coordinates use target pixels. Check session_status for local permissions.")]
     public static async Task<CallToolResult> Run(Step[] steps, CancellationToken cancellationToken)
     {
         Step.ValidateBatch(steps,true);
-        DesktopPolicy.Load().CheckAll(steps);
+        var routes=Routes.Load();
+        DesktopPolicy.Load().CheckAll(steps,routes.Selected!=Backend.Child);
         if (!await Gate.WaitAsync(0, cancellationToken)) throw new InvalidOperationException("Busy");
-        try { return await RunWorker(steps, cancellationToken); }
+        try { return await Execute(routes,routes.Selected,steps,cancellationToken,false); }
         finally { Gate.Release(); }
     }
 
-    private static async Task<CallToolResult> RunWorker(Step[] steps, CancellationToken token)
+    private static async Task<CallToolResult> RunWorker(Step[] steps, CancellationToken token,Func<bool> allowed,Guid runId)
     {
         var policyVersion=File.GetLastWriteTimeUtc(DesktopPolicy.FileName);
         DesktopPolicy.Load().CheckAll(steps);
         int id = Child();
         if (id == 0 || File.Exists(Pause(id))) throw new InvalidOperationException("Session offline or under user control");
-        string run = Guid.NewGuid().ToString(), name = "EgoWorker-" + run;
+        string run = runId.ToString(), name = "EgoWorker-" + run;
         string dir = Path.Combine(Bin, run), input = Path.Combine(dir, "steps.json");
         dynamic service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true)!)!;
         service.Connect();
@@ -150,12 +168,12 @@ public sealed partial class DesktopTools
         {
             Directory.CreateDirectory(dir);
             await File.WriteAllTextAsync(input, JsonSerializer.Serialize(steps), token);
-            if (id != Child() || File.Exists(Pause(id))) throw new InvalidOperationException("Session changed");
+            if (!allowed() || id != Child() || File.Exists(Pause(id))) throw new InvalidOperationException("Session changed");
             dynamic instance = task.RunEx(null, 4, id, null);
             string done = Path.Combine(dir, "done");
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(50));
-            try { while (!File.Exists(done)) await Task.Delay(100, timeout.Token); }
+            try { while (!File.Exists(done)){if(!allowed())timeout.Cancel();await Task.Delay(100, timeout.Token);} }
             catch (OperationCanceledException)
             {
                 // Allow cooperative cleanup (especially mouse-up) before terminating a stalled worker.
