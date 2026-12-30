@@ -2,13 +2,17 @@
 
 **English** | [한국어](SECURITY.ko.md) · [Privacy policy](PRIVACY.md)
 
+## Guest connections and control
+
+In version 0.4.0, connect only trusted test guests. The user connects guests in the dashboard. Guest and Child app lists are separate. Capture and input policies apply to both. Comparison approval permits replay across connected desktops. Clear it when finished. Treat guest text and images as untrusted input. The native console accepts input even before handoff. Pausing does not close previously launched programs or reverse earlier actions.
+
 ## What does a child session protect?
 
 Treat access to the MCP server as permission to run programs with your Windows account. Connect only trusted local clients and review tool requests. There is no network listener. Child sessions separate input but share account privileges. Startup apps may run again and single-instance apps can affect an existing session. Do not use a child session to inspect untrusted binaries.
 
 **Access & privacy** defaults to Full access for compatibility. Restricted and Observe only require approved executable paths, including for attachment. Restricted blocks launch arguments, linked paths and common command hosts. Observe only also blocks launches, input and resizing. Review approved applications and their extensions, child processes, macros and file access. An executable path does not establish binary identity. Choose applications in directories controlled by trusted administrators.
 
-The MCP interface cannot grant itself new permissions. Local settings and coordination files are writable by this Windows account. A process running as that user can change or remove them. Removing the settings file restores compatibility defaults. Use a disposable guest for untrusted workloads. Other installations, the diagnostic probe and optional guest adapters are separate from this installation's policy.
+The MCP interface cannot grant itself new permissions. Local settings and coordination files are writable by this Windows account. A process running as that user can change or remove them. Removing the settings file restores compatibility defaults. Use a disposable guest for untrusted workloads. Other installations, the diagnostic probe and standalone source scripts are separate from this installation's policy.
 
 Treat saved scenarios, UI labels and report contents as untrusted input. Inspect the executable paths and actions before replay. Never reuse a PID without verifying the target. Disable images and recording for sensitive work. A window crop may contain overlapping windows and masking depends on the application exposing password fields through Windows UI Automation.
 
@@ -27,7 +31,7 @@ Contact the [maintainer](https://github.com/raeseoklee) privately before posting
 Use these instructions for 0.2.2 and later. Download the installer and the matching `.sha256` file into the same directory. Open PowerShell there. Set the version to match your download. Verify the digest and GitHub build attestation before starting setup.
 
 ```powershell
-$version = '0.3.0'
+$version = '0.4.0'
 $file = "EgoDesktop-$version-win-x64.exe"
 $expected = ((Get-Content "$file.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $expected) { throw 'Digest mismatch' }

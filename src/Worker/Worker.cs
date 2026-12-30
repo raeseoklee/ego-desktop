@@ -188,6 +188,10 @@ partial class Worker
     static void Main(string[] args)
     {
         session = Process.GetCurrentProcess().SessionId;
+        if(args.Length==2 && args[0] is "--sandbox" or "--sandbox-agent" or "--vm-agent" && Guid.TryParse(args[1],out var guest)){
+            try{Guest(args[0],guest);}catch(Exception){Environment.ExitCode=1;}
+            return;
+        }
         if (args.Length is not (3 or 4) || session<=0 || !int.TryParse(args[0],out int target) || session!=target
             || !int.TryParse(args[1],out int parent) || session==parent) return;
         if(args.Length==4){

@@ -2,6 +2,8 @@
 
 **English** | [한국어](GUIDE.ko.md) · [Overview](README.md) · [MCP reference](docs/automation.md)
 
+In version 0.4.0, use **Execution environment** to select a desktop. The steps below use Child Session. For Sandbox or Hyper-V, see [Environment use cases and scenario comparison](docs/environments.md).
+
 ## Install the Windows app
 
 1. [Download the x64 installer](https://github.com/raeseoklee/ego-desktop/releases/latest). [Verify the build](SECURITY.md#release-verification) before opening the unsigned file.
@@ -72,7 +74,7 @@ Select **Take over** to interrupt a batch. Wait for the worker to release contro
 
 Versions through 0.2.3 require a manual upgrade. Download and [verify the installer](SECURITY.md#release-verification). Close the app and its MCP server. Run setup with the same Windows account.
 
-From 0.3.0, click the version on the dashboard to check GitHub or disable daily checks. The tray can also show a notification. Disconnect the child session and stop the MCP server before selecting **Download & install**. The app checks the size and SHA-256 digest. It then closes the dashboard and opens the unsigned installer. Complete setup and restart your client.
+From 0.3.0, click the version on the dashboard to check GitHub or disable daily checks. The tray can also show a notification. Disconnect all desktops and stop the MCP server before selecting **Download & install**. The app checks the size and SHA-256 digest. It then closes the dashboard and opens the unsigned installer. Complete setup and restart your client.
 
 ## Disconnect or uninstall
 

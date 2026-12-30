@@ -2,12 +2,25 @@
 
 **English** | [한국어](README.ko.md) · [Windows x64 installer](https://github.com/raeseoklee/ego-desktop/releases/latest) · [Setup](GUIDE.md) · [MCP reference](docs/automation.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md) · [llms.txt](llms.txt)
 
-Ego Desktop is a local Model Context Protocol (MCP) server for Windows desktop automation. An AI agent operates apps in a separate [Windows child session](https://learn.microsoft.com/windows/win32/termserv/child-sessions). You can keep typing and using your mouse on your own desktop.
+Ego Desktop is a local Model Context Protocol (MCP) server for Windows desktop automation. By default, an AI agent operates apps in a separate [Windows child session](https://learn.microsoft.com/windows/win32/termserv/child-sessions). You can keep typing and using your mouse on your own desktop.
 
-Use it to test desktop software, reproduce support issues or repeat a task in an app without an API. You can watch the agent, take control and review the results.
+For example, the agent can look up stock levels in an inventory app while you write a report.
 
 > [!WARNING]
-> **Experimental.** Both desktops use the same Windows account. They share access to files, settings and credentials. The default **Full access** mode permits arbitrary programs and arguments. Select **Restricted** before connecting a trusted client. Use test data.
+> **Experimental.** Child and parent desktops use the same Windows account. They share access to files, settings and credentials. The default **Full access** mode permits arbitrary programs and arguments. Select **Restricted** before connecting a trusted client. Use test data.
+
+## What can I ask my agent to do?
+
+Approve the test app first. Send a request like these to your MCP client. Replace the sample names and data with your test values.
+
+| Use case | Example request |
+| --- | --- |
+| **Check form validation** | “Leave the customer name blank. Select Save. Check for a message that asks for a name. Stop if the app creates a customer.” |
+| **Reproduce a support issue** | “Open Order Details at 1280 × 720. Check whether I must scroll to see Refund. Capture only the window. Do not select Refund.” |
+| **Repeat a lookup** | “Search the test inventory app for A-100, A-200 and A-300. Put the displayed stock counts in a table. List missing items separately.” |
+| **Test an app upgrade** | “Review the saved order search scenario. Run it on the new version. Compare it with the previous run. Report the failed step and the time difference.” |
+
+Your agent interprets the request and calls Ego Desktop tools. Screenshots require image permission. Use an agent that can inspect images for visual layout checks.
 
 ![Ego Desktop dashboard with a live preview and a blue border during agent activity](docs/media/dashboard.png)
 
@@ -18,7 +31,7 @@ The screenshots use sample data. Click the preview to enlarge it.
 1. Download `EgoDesktop-<version>-win-x64.exe` from [GitHub Releases](https://github.com/raeseoklee/ego-desktop/releases/latest). The installer is unsigned. [Verify its origin](SECURITY.md#release-verification) before you run it.
 2. Install Ego Desktop for your account. The installer includes the .NET runtime. Open **Ego Desktop** from Start.
 3. Open **Access & privacy**. Select the apps that the agent can use. Set the capture and recording permissions.
-4. Select **Enable child sessions** if necessary. This changes a machine setting and requires administrator approval.
+4. Select **Child Session** under **Execution environment**. Select **Enable child sessions** if necessary. This changes a machine setting and requires administrator approval. For guests, see [Environment use cases and scenario comparison](docs/environments.md).
 5. Select **Start session**. If Windows asks you to sign in, use the Windows dialog. Select **Test connection** to check the resolution.
 6. Copy the JSON, TOML or command path from **MCP server · stdio**. [Configure your MCP client](GUIDE.md#connect-an-mcp-client) and restart it.
 
@@ -31,13 +44,24 @@ Try this request first. It does not require a screenshot or keyboard input.
 | Task | MCP tools | Result |
 | --- | --- | --- |
 | Check or connect | `session_status`, `session_start`, `session_check` | Read permissions, session IDs and control state. Verify the actual resolution. |
-| Change the test display | `session_resize` | Set the pixel dimensions while the session is idle. |
+| Change the test display | `session_resize` | Set the pixel dimensions of an idle Child Session. |
 | Operate an app | `desktop_run` | Launch or attach, find controls, click, type, scroll, drag, assert conditions and capture evidence. |
 | Ask for user input | `session_handoff` | Request manual control. Only the user can return control to the agent. |
 | Repeat a test | `scenario_save`, `scenario_list`, `scenario_run` | Review saved steps and supply fresh inputs for each run. |
+| Compare desktops | `scenario_matrix` | Replay a saved scenario across approved connections. Compare each result with the first. |
 | Compare results | `compare_runs` | Compare outcomes, steps, duration and frame counts. Review images separately. |
 
 See the [step reference and replay example](docs/automation.md). The server uses local standard input and output. It opens no network listener. Your MCP client can send results to a remote model.
+
+## Do I need to write UI Automation code?
+
+Usually, no. The Ego Desktop worker includes a Windows UI Automation (UIA) client. If the target app exposes its controls through UIA, you can test them without changing the app.
+
+> Find the Name field and Save button in the test app's customer form. Check whether Save is enabled. Do not click it.
+
+The agent can inspect controls with `snapshot`, locate the button with `find` and check its state with `assert_element`. This check needs no screenshot.
+
+A custom grid might expose only the whole table. In that case, the agent cannot select a cell by name. Use a window capture to locate the cell, or ask the app developer to expose individual cells. See [how to check UIA support](docs/automation.md#check-uia-support).
 
 ## Which access mode should I use?
 
@@ -75,7 +99,19 @@ We tested Windows 11 Pro for Workstations x64 with a local sign-in. Windows must
 
 **Can the agent work after I disconnect?** In our test, the parent session remained signed in but disconnected. The child session connected, accepted input and returned screenshots. We also replayed a scenario twice. Signing out or restarting Windows can end this setup. See [connection limits and troubleshooting](GUIDE.md#troubleshooting).
 
-**Do I need a VM?** The local MCP server uses one child session without a VM. Use an isolated test machine for untrusted software. The optional [Windows Sandbox and Hyper-V scripts](backends/README.md) run separate, finite tasks.
+## Should I use a child session, Windows Sandbox or Hyper-V?
+
+Version 0.4.0 adds an environment selector to the installed dashboard. Version 0.3.0 supports Child through MCP. Real guest connections still need end-to-end validation.
+
+| Compare | Windows child session | Windows Sandbox | Hyper-V |
+| --- | --- | --- | --- |
+| Use case | Repeat a stock check while you work | Check the first launch on a clean desktop | Reproduce a customer issue on a specific Windows build |
+| Connect | Dashboard or MCP | Open a new Sandbox from the dashboard | Choose a running test VM and sign in |
+| Take over | Use the viewer | Wait for pause, then use the Sandbox window | Wait for pause, then use the VM console |
+| Resolution | Set in the dashboard or MCP | Set in guest, read in dashboard | Set in guest, read in dashboard |
+| Data | Shares your account and files | Closing Sandbox discards guest changes | Changes can persist in the VM |
+
+**Save the test once and run it on several desktops.** Connect at least two and allow scenarios across connected desktops. Ask your agent, “Run the saved order search test on Child and the test VM. Compare the failed step and duration.” See [Environment use cases and scenario comparison](docs/environments.md) for MCP examples.
 
 ## How do updates work?
 

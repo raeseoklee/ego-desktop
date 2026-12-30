@@ -41,6 +41,7 @@ partial class Home : Window
         Sizes.ItemsSource=Resolution.Presets;
         Sizes.Text=Resolution.Read("resolution.txt").ToString();
         Say(Loc.Text("Trust"));
+        InitTargets();
         timer.Tick+=delegate {Refresh();};
         Refresh(); timer.Start();
         IsVisibleChanged+=delegate {SyncFeed();};
@@ -56,6 +57,7 @@ partial class Home : Window
         };
         Closing+=async (_,e)=>{
             timer.Stop();
+            CloseGuests();
             StopFeed();
             if(pendingFeeds.IsCompleted)return;
             e.Cancel=true;
@@ -76,8 +78,8 @@ partial class Home : Window
         if(!Loc.Toggle()){Say(Loc.Text("LanguageError"));return;}
         ApplyLanguage();
         beforeManual=null;
-        Say(Loc.Text("Trust"));
-        Present();
+        Say(Loc.Text(selected==Backend.Child?"Trust":"GuestWarning"));
+        Refresh();
     }
     void Say(string text)
     {
@@ -105,7 +107,7 @@ partial class Home : Window
         Apply.IsEnabled=!manual&&!waiting&&!pending.HasValue;
         SizeRow.ToolTip=manual?Locked:Loc.Text("SizeTip");
         // Explain the lock once and leave later feedback alone.
-        if(manual && beforeManual==null) {beforeManual=said;Say(Locked);}
+        if(selected==Backend.Child && manual && beforeManual==null) {beforeManual=said;Say(Locked);}
         else if(!manual && beforeManual!=null) {if(said==Locked) Say(beforeManual);beforeManual=null;}
         Draw(Sizes.Text);
     }
@@ -113,7 +115,9 @@ partial class Home : Window
     {
         try {
             if(File.Exists("home.show")){File.Delete("home.show");WindowState=WindowState.Normal;Activate();}
+            PumpGuests();
             if(WindowState==WindowState.Minimized)return;
+            if(selected!=Backend.Child){GuestRefresh();return;}
             enabled=WTSIsChildSessionsEnabled(out bool on) && on;
             int previous=hostId;
             hostId=Resolution.HostId();
@@ -143,6 +147,7 @@ partial class Home : Window
     async void Connect(object sender,RoutedEventArgs e)
     {
         try {
+            if(selected!=Backend.Child){ConnectGuest();return;}
             if(!enabled){
                 var p=Process.Start(new ProcessStartInfo(Environment.ProcessPath,"--enable"){Verb="runas",UseShellExecute=true});
                 await p.WaitForExitAsync();
@@ -157,8 +162,9 @@ partial class Home : Window
             Refresh();
         } catch(Exception ex) {Say(ex.Message);}
     }
-    void TakeOver(object s,RoutedEventArgs e){if(online) File.WriteAllText($"session-{child}.pause","user");}
+    void TakeOver(object s,RoutedEventArgs e){if(selected!=Backend.Child){PauseGuest();return;}if(Multi.IsChecked==true)Revoke();if(online) File.WriteAllText($"session-{child}.pause","user");}
     void Disconnect(object s,RoutedEventArgs e){
+        if(selected!=Backend.Child){DropGuest(selected);Refresh();return;}
         if(hostId>0&&!manual) File.WriteAllText("stop-"+hostId,"");
     }
     void Reset(object s,RoutedEventArgs e){Sizes.Text=Resolution.Default.ToString();}

@@ -11,6 +11,7 @@
   <ItemGroup><Compile Include="..\..\Resolution.cs" Link="Resolution.cs" /></ItemGroup>
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Content Include="GuestBridge.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="en.json;ko.json" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

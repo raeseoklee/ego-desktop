@@ -24,6 +24,7 @@ partial class AccessWindow : Window
         Restricted.IsChecked=policy.Mode==AccessMode.Restricted;
         Observe.IsChecked=policy.Mode==AccessMode.Observe;
         foreach(string path in policy.Apps)Apps.Items.Add(path);
+        GuestPaths.Text=string.Join(Environment.NewLine,policy.GuestApps);
         NoImages.IsChecked=policy.Images==ImageScope.Off;
         WindowOnly.IsChecked=policy.Images==ImageScope.Window;
         Entire.IsChecked=policy.Images==ImageScope.Desktop;
@@ -86,6 +87,7 @@ partial class AccessWindow : Window
             Mode=Full.IsChecked==true?AccessMode.Full:Observe.IsChecked==true?AccessMode.Observe:AccessMode.Restricted,
             Images=NoImages.IsChecked==true?ImageScope.Off:WindowOnly.IsChecked==true?ImageScope.Window:ImageScope.Desktop,
             Recording=Record.IsChecked==true,MaskPasswords=Mask.IsChecked==true,
+            GuestApps=GuestPaths.Text.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries),
             KeepDays=days,Apps=Apps.Items.Cast<string>().ToArray()
         };
         try{

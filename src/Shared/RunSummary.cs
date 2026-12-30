@@ -3,7 +3,7 @@ using System;
 using System.IO;
 using System.Linq;
 
-sealed record RunSummary(string format,string outcome,int failedStep,string[] operations,long durationMs,int frames)
+sealed record RunSummary(string format,string outcome,int failedStep,string[] operations,long durationMs,int frames,string backend="Child",string? machine=null)
 {
     public void Validate()
     {

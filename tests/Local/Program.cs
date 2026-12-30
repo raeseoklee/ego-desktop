@@ -48,6 +48,27 @@ static class Local
         Reject(()=>new Step("wait_for",selector:selector,state:"unknown").Validate(),"unknown condition");
         Reject(()=>new Step("assert_element",selector:selector,state:"value").Validate(),"missing value");
         Reject(()=>new Step("launch",path:@"C:relative.exe").Validate(),"relative path");
+        var approved=launch with {path=Path.Combine(Environment.SystemDirectory,"notepad.exe")};
+        var guest=restricted with {Apps=[],GuestApps=[approved.path]};
+        guest.Check(approved,true);
+        guest.ForGuest().Check(approved);
+        Reject(()=>guest.Check(approved),"guest approval must not allow a local launch");
+        Reject(()=>restricted.Check(launch,true),"host approval must not allow a guest launch");
+        var id=Guid.NewGuid();
+        var route=new GuestLink(Backend.Sandbox,id,Guid.Empty,"Sandbox");
+        Reject(()=>new Routes(Backend.Sandbox,[route,route],true).Validate(),"duplicate links");
+        Reject(()=>new Routes(Backend.HyperV,[route with {Kind=Backend.HyperV}],false).Validate(),"VM without ID");
+        Reject(()=>new Routes((Backend)3,[],false).Validate(),"unknown environment");
+        long now=DateTime.UtcNow.Ticks;
+        var state=new GuestStatus(id,now,1024,768,false,false,1);
+        Check(state.Valid(id,now),"fresh guest");
+        Check(!state.Valid(Guid.NewGuid(),now) && !state.Valid(id,now+TimeSpan.TicksPerSecond*11),"wrong or stale heartbeat");
+        var request=new GuestRequest(id,Guid.NewGuid(),now,observed,[attach]);
+        var reply=new GuestResult(id,request.Run,"ok",new("ego-desktop/1","PASS",0,["attach"],15,0),[],[]);
+        Exchange.ValidateReply(request,reply);
+        Reject(()=>Exchange.ValidateReply(request,reply with {Run=Guid.NewGuid()}),"foreign run");
+        Reject(()=>Exchange.ValidateReply(request,reply with {Screens=[[0]]}),"unexpected screen");
+        Reject(()=>Exchange.ValidateReply(request,reply with {Summary=reply.Summary with {operations=["click"]}}),"foreign operation");
         Reject(()=>restricted.Check(launch),"interpreter");
         Reject(()=>observed.Check(launch),"observe launch");
         Reject(()=>restricted.Check(launch with {args="test"}),"restricted arguments");
@@ -199,6 +220,36 @@ static class Local
         Reject(()=>Copy([1,2,3,5]),"wrong digest");
     }
 
+    static void TestGuestDashboard(Assembly assembly,Window home)
+    {
+        const BindingFlags flags=BindingFlags.NonPublic|BindingFlags.Instance;
+        var link=new GuestLink(Backend.Sandbox,Guid.NewGuid(),Guid.Empty,"Local sample");
+        Directory.CreateDirectory(link.Input(""));
+        Directory.CreateDirectory(link.Output(""));
+        var type=home.GetType();
+        var links=(System.Collections.IDictionary)type.GetField("guests",flags)!.GetValue(home)!;
+        var kind=Enum.Parse(assembly.GetType("Backend")!,"Sandbox");
+        links.Add(kind,JsonSerializer.Deserialize(JsonSerializer.Serialize(link),assembly.GetType("GuestLink")!)!);
+        var bitmap=BitmapSource.Create(16,9,96,96,PixelFormats.Bgr24,null,new byte[16*9*3],16*3);
+        var encoder=new JpegBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using(var image=File.Create(link.Output("frame.jpg")))encoder.Save(image);
+        void Refresh(bool paused){
+            Exchange.Write(link.Output("status.json"),new GuestStatus(link.Id,DateTime.UtcNow.Ticks,1600,900,paused,!paused,1));
+            type.GetMethod("Refresh",flags)!.Invoke(home,null);
+        }
+        Refresh(false);
+        Check(((Image)home.FindName("Miniature")).Source!=null,"decode guest preview");
+        Check(((TextBlock)home.FindName("FrameSize")).Text.Contains("1600"),"show native pixels");
+        type.GetMethod("PauseGuest",flags)!.Invoke(home,null);
+        var primary=(Button)home.FindName("Primary");
+        Check(link.Paused && !primary.IsEnabled,"wait for pause acknowledgement");
+        Refresh(true);
+        Check(primary.IsEnabled,"confirmed user control");
+        type.GetMethod("ConnectGuest",flags)!.Invoke(home,null);
+        Check(!link.Paused,"dashboard can resume");
+    }
+
     static void Layout(string dll,string folder)
     {
         var app=new Application();
@@ -206,6 +257,17 @@ static class Local
         foreach(string lang in new[]{"en","ko"}){
             var loc=a.GetType("Loc")!;
             loc.GetProperty("IsKorean")!.SetValue(null,lang=="ko");
+            var home=(Window)Activator.CreateInstance(a.GetType("Home")!,true)!;
+            var target=(ComboBox)home.FindName("Target");
+            Check(target.Items.Count==3 && target.SelectedIndex==0,"default environment");
+            target.SelectedIndex=1;
+            Check(((Grid)home.FindName("SizeRow")).Visibility==Visibility.Collapsed &&
+                ((TextBlock)home.FindName("NativeSize")).Text.Length>0,"native guest size");
+            Check(!((CheckBox)home.FindName("Multi")).IsEnabled,"no comparison without two targets");
+            TestGuestDashboard(a,home);
+            target.SelectedIndex=0;
+            Check(((Grid)home.FindName("SizeRow")).Visibility==Visibility.Visible,"restore child controls");
+            home.Close();
             var update=(Window)Activator.CreateInstance(a.GetType("UpdateWindow")!,true)!;
             Check(((Button)update.FindName("Install")).Visibility==Visibility.Collapsed,"no install before check");
             Check(((CheckBox)update.FindName("Automatic")).Content is string,"update language");

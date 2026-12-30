@@ -1,4 +1,4 @@
-﻿param([string]$Compiler)
+param([string]$Compiler)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 Push-Location $root
@@ -14,6 +14,10 @@ try {
         '-p:RestoreSources=https://api.nuget.org/v3/index.json','-p:NuGetAuditMode=all',
         '-p:WarningsAsErrors=NU1900%3BNU1903%3BNU1904%3BNU1905')
     $stage=New-Item -ItemType Directory -Path "$root\artifacts\stage-$([guid]::NewGuid())" -Force
+    $guest=New-Item -ItemType Directory -Path "$root\artifacts\guest-$([guid]::NewGuid())"
+    & $dotnet publish src\Worker @restore -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:AppHostRelativeDotNet= -p:AppHostDotNetSearch= -p:DebugType=None -p:PublishDir="$guest" -v:q
+    if($LASTEXITCODE){throw 'Guest worker publish failed'}
+    Copy-Item "$guest\Worker.exe" "$stage\GuestWorker.exe"
     foreach($component in 'Worker','Host'){
         & $dotnet publish "src\$component" @restore -c Release -r win-x64 --self-contained true -p:AppHostRelativeDotNet= -p:AppHostDotNetSearch= -p:DebugType=None -p:PublishDir="$stage" -v:q
         if($LASTEXITCODE){throw "$component publish failed"}
@@ -23,7 +27,7 @@ try {
     & $dotnet publish src\Mcp @restore -p:NuGetLockFilePath="$PSScriptRoot\mcp.lock.json" -p:RestoreLockedMode=true -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:AppHostRelativeDotNet= -p:AppHostDotNetSearch= -p:DebugType=None -p:PublishDir="$mcp" -v:q
     if($LASTEXITCODE){throw "MCP publish failed"}
     Copy-Item "$mcp\EgoDesktop.Mcp.exe" $stage
-    foreach($file in 'EgoDesktop.exe','EgoDesktop.Mcp.exe','Worker.exe','coreclr.dll'){
+    foreach($file in 'EgoDesktop.exe','EgoDesktop.Mcp.exe','Worker.exe','GuestWorker.exe','GuestBridge.ps1','coreclr.dll'){
         if(!(Test-Path "$stage\$file")){throw "Missing $file"}
     }
     & "$PSScriptRoot\Notices.ps1" -Stage $stage -McpManifest "$root\src\Mcp\bin\Release\net10.0-windows\win-x64\EgoDesktop.Mcp.deps.json"

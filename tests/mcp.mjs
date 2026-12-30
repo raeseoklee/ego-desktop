@@ -2,14 +2,15 @@ import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
+import {renameSync,copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
 import {once} from 'node:events';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 
 const source=process.env.EGO_TEST_BIN || join(import.meta.dirname,'..','bin');
 const soak=process.argv[2]==='--soak';
-const offline=soak || process.argv[2]==='--offline';
+const loop=process.argv[2]==='--guest-loop';
+const offline=loop || soak || process.argv[2]==='--offline';
 const bin=offline?mkdtempSync(join(tmpdir(),'ego-mcp-test-')):source;
 if(offline){
   const files=existsSync(join(source,'EgoDesktop.Mcp.dll'))?readdirSync(source):['EgoDesktop.Mcp.exe'];
@@ -43,10 +44,11 @@ try {
   const list=await rpc('tools/list',{});
   console.log(list.tools.map(t=>t.name));
   for (const name of ['session_status','session_start','session_resize','session_check','session_handoff','desktop_run',
-    'scenario_save','scenario_list','scenario_run','compare_runs']) {
+    'scenario_save','scenario_list','scenario_run','scenario_matrix','compare_runs']) {
     assert(list.tools.some(t=>t.name===name),`Missing MCP tool: ${name}`);
   }
-  if (soak) await stress();
+  if (loop) await workerMatrix();
+  else if (soak) await stress();
   else if (offline) await contracts();
   else if (process.argv[2]==='--fixture') await fixtureReplay();
   else if (process.argv[2] !== '--discovery-only') await interactive();
@@ -135,6 +137,7 @@ async function contracts(){
   await assert.rejects(tool('scenario_run',{id:saved.id,inputs:[{step:1,value:'a'},{step:1,value:'b'}]}));
   await assert.rejects(tool('scenario_save',{title:'internal',steps:[steps[0],{op:'start',path:steps[0].path}]}));
   await assert.rejects(tool('scenario_save',{title:'bad click',steps:[steps[0],{op:'click',x:1}]}));
+  await environments(json,saved.id);
   const policy=join(bin,'access.json');
   writeFileSync(policy,JSON.stringify({Mode:'Observe',Images:'Off',KeepDays:0,Recording:false,MaskPasswords:true,Apps:[]}));
   assert.equal((await json('session_status')).access,'Observe');
@@ -215,5 +218,129 @@ async function interactive(){
   assert.equal(png.subarray(1,4).toString(),'PNG');
   assert.equal(png.readUInt32BE(16),width);assert.equal(png.readUInt32BE(20),height);
   console.log('PASS',mode,file,png.length,'bytes');
+  }
+}
+
+async function environments(json,id){
+  const links=[1,2].map(Kind=>({Kind,Id:randomUUID(),Machine:Kind===1?'00000000-0000-0000-0000-000000000000':randomUUID(),Label:Kind===1?'Sandbox':'VM'}));
+  const folder=g=>join(bin,'guests',g.Id.replaceAll('-',''));
+  const write=(file,data)=>{writeFileSync(file+'.tmp',JSON.stringify(data));renameSync(file+'.tmp',file)};
+  const select=(Matrix,Selected=1)=>write(join(bin,'environments.json'),{Selected,Guests:links,Matrix});
+  const targets=['Sandbox','HyperV'].map((backend,i)=>({backend,inputs:['args','test','Enter',String(100+i),'ok'].map((value,j)=>({step:j+1,value}))}));
+  select(false);
+  assert.equal((await json('session_status')).control,'offline');
+  await assert.rejects(tool('session_start'));
+  for(const g of links){
+    for(const dir of ['in','out'])mkdirSync(join(folder(g),dir),{recursive:true});
+    write(join(folder(g),'out','status.json'),{Id:g.Id,Tick:621355968000000000+(Date.now()-100)*10000,
+      Width:1280,Height:720,Paused:false,Working:false,Frame:0});
+  }
+  assert.equal((await json('session_start')).backend,'Sandbox');
+  await assert.rejects(tool('session_resize',{width:1024,height:768}));
+  await assert.rejects(tool('scenario_matrix',{id,targets}));
+  select(true);
+  await assert.rejects(tool('scenario_matrix',{id,targets:[targets[0],targets[0]]}));
+  await assert.rejects(tool('scenario_matrix',{id,targets:[targets[0],{backend:'HyperV'}]}));
+  let revoke=false;
+  const sent=new Set();
+  const relay=setInterval(()=>{
+    for(const g of links){
+      const path=join(folder(g),'in','request.json');
+      if(!existsSync(path))continue;
+      const req=JSON.parse(readFileSync(path));
+      if(sent.has(req.Run))continue;
+      sent.add(req.Run);
+      if(revoke){select(false);continue;}
+      assert.equal(req.Channel,g.Id);
+      assert.equal(req.Steps[3].pid,99+g.Kind);
+      write(join(folder(g),'out',req.Run+'.json'),{Run:req.Run,Channel:g.Id,Log:'<script>guest</script>',
+        Screens:[],Frames:[],Summary:{format:'ego-desktop/1',outcome:g.Kind===1?'PASS':'STOP',failedStep:g.Kind===1?0:5,
+          operations:req.Steps.map(s=>s.op),durationMs:g.Kind*100,frames:0}});
+    }
+  },25);
+  try{
+    const {runs}=await json('scenario_matrix',{id,targets});
+    assert.equal(sent.size,2);
+    assert.equal(runs[0].summary.backend,'Sandbox');
+    assert.equal(runs[1].summary.backend,'HyperV');
+    assert.equal(runs[1].difference.durationDeltaMs,100);
+    assert.equal(runs[1].difference.outcomeChanged,true);
+    assert.match(readFileSync(join(bin,runs[0].runId,'report.html'),'utf8'),/&lt;script&gt;/);
+    revoke=true;
+    await assert.rejects(tool('scenario_matrix',{id,targets}));
+    assert.equal(sent.size,3);
+    assert(!existsSync(join(folder(links[0]),'in','request.json')));
+    assert(!existsSync(join(folder(links[1]),'in','request.json')));
+    select(true);
+    assert.equal((await json('session_handoff')).control,'user');
+    await assert.rejects(tool('scenario_matrix',{id,targets}));
+    await assert.rejects(tool('scenario_run',{id,inputs:targets[0].inputs}));
+    assert.equal(sent.size,3);
+    console.log('PASS approved matrix, in-flight revocation, preflight, per-target inputs, comparison, handoff');
+  }finally{clearInterval(relay);rmSync(join(bin,'environments.json'));}
+}
+
+// Relay two real, isolated local workers. No VM access, images, application launches or input.
+async function workerMatrix(){
+  const json=async(name,args)=>JSON.parse((await tool(name,args)).content[0].text);
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  const write=(file,data)=>{writeFileSync(file+'.tmp',data);renameSync(file+'.tmp',file)};
+  const guests=[];
+  const ticks=()=>621355968000000000+(Date.now()-100)*10000;
+  writeFileSync(join(bin,'access.json'),JSON.stringify({Mode:'Observe',Images:'Off',KeepDays:0,Recording:false,MaskPasswords:true,Apps:[]}));
+  function relay(g,stop=false){
+    const {remote,local,link}=g;
+    write(join(remote,'in','control.json'),JSON.stringify({Id:link.Id,Tick:ticks(),Pause:false,Stop:stop,Preview:false}));
+    const path=join(local,'in','request.json'),dest=join(remote,'in','request.json');
+    if(existsSync(path)){
+      const raw=readFileSync(path),request=JSON.parse(raw);
+      assert(['attach','measure'].includes(request.Steps[0].op) && request.Steps.length===1);
+      if(g.run!==request.Run){write(dest,raw);g.run=request.Run;}
+      const result=join(remote,'out',g.run+'.json');
+      if(existsSync(result) && g.sent!==g.run){
+        write(join(local,'out',g.run+'.json'),readFileSync(result));g.sent=g.run;
+      }
+    }else if(existsSync(dest))rmSync(dest);
+    const status=join(remote,'out','status.json');
+    if(!stop && existsSync(status))write(join(local,'out','status.json'),readFileSync(status));
+  }
+  let timer;
+  try{
+    for(const Kind of [1,2]){
+      const Id=randomUUID(),key=Id.replaceAll('-','');
+      const link={Kind,Id,Machine:Kind===1?'00000000-0000-0000-0000-000000000000':randomUUID(),Label:'Loop '+Kind};
+      const remote=join(bin,'ego-'+key),local=join(bin,'guests',key);
+      for(const root of [remote,local])for(const dir of ['in','out'])mkdirSync(join(root,dir),{recursive:true});
+      const exe=join(remote,'GuestWorker.exe');
+      copyFileSync(join(source,'GuestWorker.exe'),exe);
+      guests.push({link,remote,local,proc:spawn(exe,['--vm-agent',Id],{windowsHide:true})});
+    }
+    timer=setInterval(()=>guests.forEach(g=>relay(g)),150);
+    const select=Selected=>write(join(bin,'environments.json'),JSON.stringify({Selected,Guests:guests.map(g=>g.link),Matrix:true}));
+    for(let i=0;i<100 && !guests.every(g=>existsSync(join(g.local,'out','status.json')));i++)await wait(150);
+    for(const kind of [1,2]){
+      select(kind);
+      const status=await json('session_status');
+      assert.equal(status.control,'agent');
+      assert.equal((await tool('session_check')).content[0].text,status.resolution);
+    }
+    // Nonexistent PID gives a deterministic STOP at step one on each target.
+    const {id}=await json('scenario_save',{title:'Missing process',steps:[{op:'attach',pid:2147483647}]});
+    const targets=['Sandbox','HyperV'].map(backend=>({backend,inputs:[{step:1,value:'2147483647'}]}));
+    const {runs}=await json('scenario_matrix',{id,targets});
+    assert.deepEqual(runs.map(r=>r.summary.backend),['Sandbox','HyperV']);
+    for(const {summary} of runs){
+      assert.equal(summary.outcome,'STOP');
+      assert.equal(summary.failedStep,1);
+    }
+    const diff=await json('compare_runs',{baseline:runs[0].runId,current:runs[1].runId});
+    assert.equal(diff.outcomeChanged,false);
+    console.log('PASS MCP to two local guest workers, measured screens, STOP comparison and stored summaries');
+  }finally{
+    clearInterval(timer);
+    for(const g of guests){
+      relay(g,true);
+      if(g.proc.exitCode===null)await once(g.proc,'exit');
+    }
   }
 }
