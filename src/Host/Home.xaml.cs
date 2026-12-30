@@ -31,7 +31,9 @@ partial class Home : Window
         _=System.Threading.Tasks.Task.Run(ReportStore.Prune);
         ApplyLanguage();
         SourceInitialized+=delegate {Ui.Caption(this,Palette.Ground,Palette.Ink);};
-        Edition.Text=typeof(Home).Assembly.GetName().Version.ToString(3);
+        var checks=new System.Threading.CancellationTokenSource();
+        Loaded+=delegate{_=Updates.Monitor(ShowUpdate,checks.Token);};
+        Closed+=delegate{checks.Cancel();};
         // Show the configured size before connecting and the actual size while online.
         Sizes.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,new TextChangedEventHandler((_,e)=>{
             if(e.OriginalSource is TextBox box) Draw(box.Text);
@@ -66,6 +68,7 @@ partial class Home : Window
     {
         Loc.Apply(this);
         SwitchLanguage.Content=Loc.IsKorean?"English":"한국어";
+        ShowUpdate(available);
         ShowPolicy();
     }
     void ChangeLanguage(object sender,RoutedEventArgs e)
@@ -213,9 +216,16 @@ partial class Home : Window
             _=System.Threading.Tasks.Task.Run(ReportStore.Prune);
         }
     }
+    Release available;
+    internal void ShowUpdate(Release release){
+        available=release;
+        Edition.Text=release==null?Updates.Current.ToString():string.Format(Loc.Text("UpdateBadge"),release.Version);
+        Edition.Foreground=release==null?Palette.Sub:Palette.Agent;
+        Edition.FontWeight=release==null?FontWeights.Normal:FontWeights.Bold;
+        AutomationProperties.SetName(Edition,Edition.Text);
+    }
     void OpenReleases(object sender,RoutedEventArgs e){
-        try{Process.Start(new ProcessStartInfo("https://github.com/raeseoklee/ego-desktop/releases/latest"){UseShellExecute=true});}
-        catch(System.ComponentModel.Win32Exception ex){Say(ex.Message);}
+        if(new UpdateWindow{Owner=this}.ShowDialog()==true)Close();
     }
     void Reports(object sender,RoutedEventArgs e){
         var file=ReportStore.Completed(AppContext.BaseDirectory)

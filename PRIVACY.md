@@ -6,6 +6,8 @@ This policy covers the Ego Desktop Windows application, local MCP server and opt
 
 ## Who can see your data
 
+- Automatic update checks are enabled by default. The dashboard and tray host share a local cache of public release metadata for 24 hours. Checks contact GitHub with your IP address and the EgoDesktop user agent. They send no screenshots, account identifiers or task data. Click the dashboard version to disable automatic checks. Manual checks still contact GitHub. Choosing to install downloads the installer to a temporary folder from GitHub and its asset hosts.
+
 - While the dashboard is open and not minimized, a temporary scheduled task streams the child desktop, including other visible windows, through a local current-user pipe. The dashboard keeps these frames in memory and does not save them or forward them to MCP.
 - The host connects to the Windows child session on localhost. It disables RDP clipboard and drive redirection. Both desktops use your Windows account and share access to its files, settings and credentials. Signing in can start other Windows applications.
 - The bundled MCP server communicates over standard input and output. A client you authorize can start programs, send input, inspect UI text and receive results including logs and requested PNG screenshots. A full-screen capture can show unrelated windows. The client may send this data to a remote model or another service under its own policy. Check its permissions and retention settings before connecting.

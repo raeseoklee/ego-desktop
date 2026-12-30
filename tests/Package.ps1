@@ -40,5 +40,16 @@ try {
         node tests/mcp.mjs --offline
         if($LASTEXITCODE){throw "MCP failed for $language"}
         Write-Host "PASS $language setup and MCP discovery"
+        if($language -eq 'ko'){
+            $policy='{"Mode":"Observe","Images":"Off","Recording":false,"MaskPasswords":true,"KeepDays":7,"Apps":[]}'
+            Set-Content -LiteralPath "$dir/access.json" -Value $policy -NoNewline
+            New-Item "$dir/updates.off" -ItemType File | Out-Null
+            $again=Start-Process $exe.FullName -ArgumentList ($argsList.Replace('/LANG=ko','/LANG=en')) -WindowStyle Hidden -Wait -PassThru
+            if($again.ExitCode -ne 0 -or (Get-Content "$dir/access.json" -Raw) -cne $policy -or
+                (Get-Content "$dir/language.txt") -ne 'ko' -or !(Test-Path "$dir/updates.off")){
+                throw 'Setup did not preserve update, access or language settings'
+            }
+            Write-Host 'PASS in-place setup preserves update, access and language settings'
+        }
     }
 } finally { $env:EGO_TEST_BIN=$oldBin }

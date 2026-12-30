@@ -171,6 +171,34 @@ static class Local
         Check(File.Exists(Path.Combine(pending,"report.html")),"active report");
     }
 
+    static void UpdateChecks()
+    {
+        byte[] bytes=[1,2,3,4];
+        var hash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+        var expected=new Release(new Version(0,12,3),bytes.Length,hash);
+        var json=JsonSerializer.Serialize(new{tag_name="v0.12.3",immutable=true,draft=false,prerelease=false,
+            assets=new[]{new{name=expected.Name,state="uploaded",browser_download_url=expected.Download,
+                digest="sha256:"+hash,size=bytes.Length}}});
+        Check(Release.Parse(json)==expected,"release metadata");
+        Check(expected.Version>new Version(0,9,10),"numeric version order");
+        foreach(var (before,after) in new[]{("true","false"),("false","true"),("v0.12.3","v0.12.3-rc"),
+            ("win-x64","win-arm64"),("github.com","example.org"),("sha256","sha1"),("uploaded","open")})
+            Reject(()=>Release.Parse(json.Replace(before,after)),"untrusted release "+after);
+        Check(Updates.AllowedRedirect(new Uri("https://release-assets.githubusercontent.com/a")),"GitHub asset redirect");
+        foreach(string url in new[]{"http://release-assets.githubusercontent.com/a","https://release-assets.githubusercontent.com.example.org/a","https://example.org","file:///test"})
+            Check(!Updates.AllowedRedirect(new Uri(url)),"reject redirect");
+        void Copy(byte[] input){
+            using var source=new MemoryStream(input);
+            using var target=new MemoryStream();
+            Updates.CopyVerified(source,target,expected,new Progress<double>(),default).GetAwaiter().GetResult();
+            Check(target.ToArray().SequenceEqual(bytes),"verified bytes");
+        }
+        Copy(bytes);
+        Reject(()=>Copy([1,2,3]),"truncated update");
+        Reject(()=>Copy([1,2,3,4,5]),"excess update");
+        Reject(()=>Copy([1,2,3,5]),"wrong digest");
+    }
+
     static void Layout(string dll,string folder)
     {
         var app=new Application();
@@ -178,6 +206,31 @@ static class Local
         foreach(string lang in new[]{"en","ko"}){
             var loc=a.GetType("Loc")!;
             loc.GetProperty("IsKorean")!.SetValue(null,lang=="ko");
+            var update=(Window)Activator.CreateInstance(a.GetType("UpdateWindow")!,true)!;
+            Check(((Button)update.FindName("Install")).Visibility==Visibility.Collapsed,"no install before check");
+            Check(((CheckBox)update.FindName("Automatic")).Content is string,"update language");
+            var installed=a.GetName().Version!;
+            var version=new Version(installed.Major,installed.Minor,installed.Build+1);
+            var offer=Activator.CreateInstance(a.GetType("Release")!,version,100L,new string('0',64));
+            const BindingFlags instance=BindingFlags.Instance|BindingFlags.NonPublic;
+            update.GetType().GetField("offer",instance)!.SetValue(update,offer);
+            update.GetType().GetMethod("Status",instance)!.Invoke(update,["NewVersion","UpdateHint"]);
+            Check(((TextBlock)update.FindName("Headline")).Text.Contains(version.ToString()),"offered version");
+            ((Button)update.FindName("Install")).Visibility=Visibility.Visible;
+            var content=(FrameworkElement)update.Content;
+            update.Content=null;
+            content.Resources=update.Resources;
+            var background=new Border{Background=update.Background,Child=content};
+            System.Windows.Documents.TextElement.SetFontFamily(background,update.FontFamily);
+            System.Windows.Documents.TextElement.SetFontSize(background,update.FontSize);
+            background.Measure(new Size(490,double.PositiveInfinity));
+            Check(background.DesiredSize.Width<=490 && background.DesiredSize.Height<500,"update layout");
+            var h=(int)Math.Ceiling(background.DesiredSize.Height);
+            background.Arrange(new Rect(0,0,490,h));background.UpdateLayout();
+            var preview=new RenderTargetBitmap(490,h,96,96,PixelFormats.Pbgra32);
+            preview.Render(background);
+            var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(preview));
+            using(var output=File.Create(Path.Combine(folder,"updates-"+lang+".png")))encoder.Save(output);
             var w=(Window)Activator.CreateInstance(a.GetType("AccessWindow")!,true)!;
             var panel=(FrameworkElement)w.Content;
             w.Content=null;
@@ -209,6 +262,7 @@ static class Local
         Gestures();
         Replay();
         Mask();
+        UpdateChecks();
         Cleanup(folder);
         if(args.Length==1)Layout(args[0],folder);
         Console.WriteLine($"PASS {passed} checks. Test files: {folder}");

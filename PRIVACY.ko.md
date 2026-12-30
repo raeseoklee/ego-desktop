@@ -11,6 +11,7 @@
 - MCP 서버는 표준 입출력으로 연결됩니다. 사용자가 허용한 클라이언트는 프로그램 실행, 입력, UI 텍스트 조회를 수행하고 로그와 요청한 PNG 캡처를 받을 수 있습니다. 전체 화면에는 다른 창도 보일 수 있습니다. 클라이언트가 원격 AI 모델이나 외부 서비스로 전송할 수 있으므로 연결 전에 해당 서비스의 권한과 보관 정책을 확인하세요.
 - 실행한 앱은 자체 설정에 따라 네트워크를 사용하거나 문서를 저장하고 동기화할 수 있습니다. MCP 설정을 복사하면 실행 경로가 Windows 클립보드에 들어갑니다. 클립보드 기록이나 동기화가 켜져 있을 수 있습니다.
 - 선택적으로 사용하는 PowerShell 스크립트는 지정한 Hyper-V VM이나 Windows Sandbox에 명령과 파일을 보내고 결과를 가져옵니다. Hyper-V는 사용자가 제공한 자격 증명을 PowerShell Direct에 전달합니다. 제공하는 Sandbox 구성에서는 네트워크와 클립보드 리디렉션을 끕니다. [게스트 안내](https://github.com/raeseoklee/ego-desktop/blob/main/backends/README.md)를 참고하세요.
+- 업데이트 자동 확인은 기본으로 켜져 있습니다. 대시보드와 트레이 앱은 공개 릴리스 정보를 로컬에서 24시간 동안 공유합니다. 확인 요청 시 GitHub에 IP 주소와 EgoDesktop 사용자 에이전트가 전달됩니다. 화면, 계정 식별자, 작업 내용은 보내지 않습니다. 대시보드에서 버전 번호를 눌러 자동 확인을 끌 수 있습니다. 수동 확인은 GitHub에 접속합니다. 설치를 선택하면 GitHub와 배포 파일 서버에서 임시 폴더로 설치 파일을 내려받습니다.
 - 저장소, 다운로드와 이슈에는 [GitHub 개인정보 처리방침](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)이 적용됩니다. Windows 서비스는 [Microsoft 개인정보처리방침](https://privacy.microsoft.com/privacystatement)을 참고하세요.
 
 ## 로컬 저장과 보관

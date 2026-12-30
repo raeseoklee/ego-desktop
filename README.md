@@ -89,7 +89,13 @@ Before connecting an agent, open **Access & privacy**. The compatibility default
 
 ![Observe only with images disabled](docs/media/access.png)
 
-See the [automation guide](docs/automation.md) for mouse actions, element selectors, recording limits, scenario replay and run comparisons. Click the dashboard version to check GitHub Releases manually.
+See the [automation guide](docs/automation.md) for mouse actions, element selectors, recording limits, scenario replay and run comparisons.
+
+## Updates
+
+While the dashboard or tray host is running, Ego Desktop checks GitHub daily for a newer stable version. Click the version at the bottom of the dashboard to check now, view release notes or disable automatic checks. New versions appear there and can also trigger a tray notification.
+
+Disconnect the child desktop and stop the Ego Desktop MCP server in your client before choosing **Download & install**. The app checks the installer against the immutable GitHub release's size and SHA-256 digest, then closes the dashboard and opens the interactive installer. Windows may warn about the unsigned publisher. See [release verification](SECURITY.md#release-verification) for independent provenance checks.
 
 ## Connect an MCP client
 

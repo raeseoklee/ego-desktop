@@ -67,10 +67,10 @@
    </Button>
    <DockPanel Grid.Row="3">
     <Button DockPanel.Dock="Right" VerticalAlignment="Center" Click="OpenReleases" Style="{StaticResource text}"
-            Padding="5,0" ToolTip="{DynamicResource Loc.Releases}" AutomationProperties.Name="{DynamicResource Loc.Releases}">
+            Padding="5,0" ToolTip="{DynamicResource Loc.Updates}" AutomationProperties.Name="{DynamicResource Loc.Updates}">
      <StackPanel Orientation="Horizontal">
       <TextBlock Name="Edition" FontSize="12" Foreground="{x:Static c:Palette.Sub}"/>
-      <Path Data="M2,9 L9,2 M2,2 H9 V9" VerticalAlignment="Center" Margin="5,0,0,0" Stroke="{x:Static c:Palette.Sub}" StrokeThickness="1.2"/>
+      <Path Data="M0,5 L4,9 L8,5 M4,0 V9 M0,12 H8" VerticalAlignment="Center" Margin="5,0,0,0" Stroke="{Binding Foreground,ElementName=Edition}" StrokeThickness="1.2"/>
      </StackPanel>
     </Button>
     <StackPanel Orientation="Horizontal">
