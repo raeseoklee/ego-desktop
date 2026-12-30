@@ -38,6 +38,7 @@ partial class Worker
         string In(string file)=>Path.Combine(input,file);
         string Out(string file)=>Path.Combine(output,file);
         var last=Stopwatch.StartNew();
+        using var preview=new Thumbnail.GuestFrames();
         long tick=0,firstTick=0,frame=0,nextFrame=0,nextStatus=0;
         Guid previous=Guid.Empty;
         Process job=null;
@@ -104,20 +105,12 @@ partial class Worker
                 long now=Environment.TickCount64;
                 var size=Screen.PrimaryScreen.Bounds;
                 if(!stale && control.Preview && now>=nextFrame){
-                    nextFrame=now+650;
+                    nextFrame=now+preview.Delay(job!=null,control.Slow);
                     try{
-                        using var desktop=new Bitmap(size.Width,size.Height);
-                        using(var g=Graphics.FromImage(desktop))g.CopyFromScreen(size.Location,Point.Empty,size.Size);
-                        double scale=Math.Min(1,Math.Min(1024d/size.Width,640d/size.Height));
-                        using var small=new Bitmap(desktop,(int)(size.Width*scale),(int)(size.Height*scale));
-                        string tmp=Out("frame.tmp");
-                        small.Save(tmp,ImageFormat.Jpeg);
-                        File.Move(tmp,Out("frame.jpg"),true);
-                        frame++;
-                        nextStatus=0;
-                    }catch(Exception){frame=0;}
+                        if(preview.Update(size.Size,Out("frame.jpg"))){frame++;nextStatus=0;}
+                    }catch(Exception){preview.Dispose();frame=0;File.Delete(Out("frame.jpg"));}
                 }else if((stale || !control.Preview) && frame!=0){
-                    File.Delete(Out("frame.jpg"));frame=0;
+                    preview.Dispose();File.Delete(Out("frame.jpg"));frame=0;nextFrame=0;
                 }
                 if(now>=nextStatus && !stale){
                     Exchange.Write(Out("status.json"),new GuestStatus(channel,tick,size.Width,size.Height,
@@ -133,6 +126,7 @@ partial class Worker
                 CleanRun(work);
             }
             File.Delete(Out("frame.jpg"));
+            File.Delete(Out("frame.jpg.tmp"));
             File.Delete(Out("status.json"));
             File.Delete(DesktopPolicy.FileName);
         }

@@ -142,7 +142,7 @@ partial class Home
     }
     void Pulse(GuestLink link,bool stop){
         bool preview=!stop && selected==link.Kind && IsVisible && WindowState!=WindowState.Minimized;
-        Exchange.Write(link.Input("control.json"),new GuestControl(link.Id,DateTime.UtcNow.Ticks,link.Paused,stop,preview));
+        Exchange.Write(link.Input("control.json"),new GuestControl(link.Id,DateTime.UtcNow.Ticks,link.Paused,stop,preview,preview && (ActivityLight.OnBattery || !IsActive && enlarged?.IsActive!=true)));
     }
     void PauseGuest(){
         if(!guests.TryGetValue(selected,out var link))return;

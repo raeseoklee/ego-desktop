@@ -46,27 +46,7 @@ static class Thumbnail
         using var g=Graphics.FromImage(frame);
         while(pipe.ReadByte()==1){
             if(sw!=GetSystemMetrics(0) || sh!=GetSystemMetrics(1))return;
-            // Scale directly into the thumbnail without allocating a full desktop bitmap.
-            var dc=g.GetHdc();
-            var screen=GetDC(IntPtr.Zero);
-            try{
-                const int halftone=4;
-                const uint srcCopy=0x00CC0020;
-                if(screen==IntPtr.Zero || SetStretchBltMode(dc,halftone)==0 ||
-                    !SetBrushOrgEx(dc,0,0,IntPtr.Zero) ||
-                    !StretchBlt(dc,0,0,w,h,screen,0,0,sw,sh,srcCopy))return;
-                var cursor=new CursorInfo{size=Marshal.SizeOf<CursorInfo>()};
-                if(GetCursorInfo(ref cursor) && cursor.flags==1){
-                    int side=Math.Max(12,(int)(GetSystemMetrics(13)*scale));
-                    DrawIconEx(dc,(int)(cursor.point.X*scale),(int)(cursor.point.Y*scale),cursor.cursor,side,side,0,IntPtr.Zero,3);
-                }
-            }finally{
-                if(screen!=IntPtr.Zero)ReleaseDC(IntPtr.Zero,screen);
-                g.ReleaseHdc(dc);
-            }
-            var data=frame.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,frame.PixelFormat);
-            try{Marshal.Copy(data.Scan0,pixels,0,w*h*4);}
-            finally{frame.UnlockBits(data);}
+            Copy(frame,g,sw,sh,scale,pixels);
             if(sent && pixels.AsSpan().SequenceEqual(previous)){
                 output.Write(0L); // Two zero dimensions mean the displayed frame is current.
                 continue;
@@ -76,6 +56,68 @@ static class Thumbnail
             output.Write(pixels,0,w*h*4);
             (previous,pixels)=(pixels,previous);
             sent=true;
+        }
+    }
+
+    internal static void Copy(Bitmap frame,Graphics g,int sw,int sh,double scale,byte[] pixels)
+    {
+        int w=frame.Width,h=frame.Height;
+        // Scale directly into the thumbnail without allocating a full desktop bitmap.
+        var dc=g.GetHdc();
+        var screen=GetDC(IntPtr.Zero);
+        try{
+            const int halftone=4;
+            const uint srcCopy=0x00CC0020;
+            if(screen==IntPtr.Zero || SetStretchBltMode(dc,halftone)==0 ||
+                !SetBrushOrgEx(dc,0,0,IntPtr.Zero) ||
+                !StretchBlt(dc,0,0,w,h,screen,0,0,sw,sh,srcCopy))throw new InvalidOperationException("Screen capture unavailable");
+            var cursor=new CursorInfo{size=Marshal.SizeOf<CursorInfo>()};
+            if(GetCursorInfo(ref cursor) && cursor.flags==1){
+                int side=Math.Max(12,(int)(GetSystemMetrics(13)*scale));
+                DrawIconEx(dc,(int)(cursor.point.X*scale),(int)(cursor.point.Y*scale),cursor.cursor,side,side,0,IntPtr.Zero,3);
+            }
+        }finally{
+            if(screen!=IntPtr.Zero)ReleaseDC(IntPtr.Zero,screen);
+            g.ReleaseHdc(dc);
+        }
+        var data=frame.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,frame.PixelFormat);
+        try{Marshal.Copy(data.Scan0,pixels,0,w*h*4);}
+        finally{frame.UnlockBits(data);}
+    }
+
+    internal sealed class GuestFrames : IDisposable
+    {
+        Bitmap frame;
+        Graphics graphics;
+        byte[] previous,pixels;
+        Size screen;
+        int unchanged;
+        double scale;
+        internal int Delay(bool active,bool slow)=>slow?1800:active?650:unchanged>=4?2400:900;
+        internal bool Update(Size size,string file){
+            if(screen!=size || frame==null){
+                Dispose();
+                screen=size;
+                scale=Math.Min(1,Math.Min(1024d/size.Width,640d/size.Height));
+                int width=Math.Max(1,(int)Math.Round(size.Width*scale));
+                int height=Math.Max(1,(int)Math.Round(size.Height*scale));
+                frame=new Bitmap(width,height,PixelFormat.Format32bppRgb);
+                graphics=Graphics.FromImage(frame);
+                pixels=new byte[width*height*4];
+            }
+            Copy(frame,graphics,size.Width,size.Height,scale,pixels);
+            if(previous!=null && pixels.AsSpan().SequenceEqual(previous)){unchanged++;return false;}
+            frame.Save(file+".tmp",ImageFormat.Jpeg);
+            File.Move(file+".tmp",file,true);
+            previous??=new byte[pixels.Length];
+            (previous,pixels)=(pixels,previous);
+            unchanged=0;
+            return true;
+        }
+        public void Dispose(){
+            graphics?.Dispose();
+            frame?.Dispose();
+            graphics=null;frame=null;previous=null;pixels=null;unchanged=0;
         }
     }
 }

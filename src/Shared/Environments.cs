@@ -51,7 +51,7 @@ internal sealed record Routes([property:JsonRequired] Backend Selected,[property
     }
 }
 
-internal sealed record GuestControl(Guid Id,long Tick,bool Pause,bool Stop,bool Preview);
+internal sealed record GuestControl(Guid Id,long Tick,bool Pause,bool Stop,bool Preview,bool Slow=false);
 internal sealed record GuestStatus(Guid Id,long Tick,int Width,int Height,bool Paused,bool Working,long Frame)
 {
     internal bool Valid(Guid id,long now)=>Id==id && Tick>0 && Tick<=now && now-Tick<TimeSpan.FromSeconds(10).Ticks &&

@@ -20,7 +20,8 @@ function publish(temp,path){
 const source=process.env.EGO_TEST_BIN || join(import.meta.dirname,'..','bin');
 const soak=process.argv[2]==='--soak';
 const loop=process.argv[2]==='--guest-loop';
-const offline=loop || soak || process.argv[2]==='--offline';
+const endurance=process.argv[2]==='--endurance';
+const offline=endurance || loop || soak || process.argv[2]==='--offline';
 const bin=offline?mkdtempSync(join(tmpdir(),'ego-mcp-test-')):source;
 if(offline){
   const files=existsSync(join(source,'EgoDesktop.Mcp.dll'))?readdirSync(source):['EgoDesktop.Mcp.exe'];
@@ -47,7 +48,7 @@ async function rpc(method,params,notify=false){
   }
 }
 const tool=(name,args={})=>rpc('tools/call',{name,arguments:args});
-const timeout=setTimeout(()=>server.kill(),soak?300000:150000);
+const timeout=setTimeout(()=>server.kill(),endurance?1500000:soak?300000:150000);
 try {
   await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'ego-smoke',version:'1'}});
   await rpc('notifications/initialized',{},true);
@@ -57,7 +58,8 @@ try {
     'scenario_save','scenario_list','scenario_run','scenario_matrix','run_details','compare_runs']) {
     assert(list.tools.some(t=>t.name===name),`Missing MCP tool: ${name}`);
   }
-  if (loop) await workerMatrix();
+  if(endurance)await repeatScenario();
+  else if (loop) await workerMatrix();
   else if (soak) await stress();
   else if (offline) await contracts();
   else if (process.argv[2]==='--fixture') await fixtureReplay();
@@ -399,4 +401,46 @@ async function workerMatrix(){
       if(g.proc.exitCode===null)await once(g.proc,'exit');
     }
   }
+}
+
+// Exercise the real stdio server, template binding, reports and route changes with a synthetic guest.
+async function repeatScenario(){
+  const json=async(name,args)=>JSON.parse((await tool(name,args)).content[0].text);
+  const write=(file,data)=>{writeFileSync(file+'.tmp',JSON.stringify(data));publish(file+'.tmp',file)};
+  const empty='00000000-0000-0000-0000-000000000000';
+  const link={Kind:1,Id:randomUUID(),Machine:empty,Label:'Synthetic'};
+  const base=join(bin,'guests',link.Id.replaceAll('-',''));
+  for(const name of ['in','out'])mkdirSync(join(base,name),{recursive:true});
+  write(join(bin,'access.json'),{Mode:'Observe',Images:'Off',Recording:false,MaskPasswords:true,KeepDays:0,Apps:[]});
+  const settings=join(bin,'environments.json');
+  const status=()=>write(join(base,'out','status.json'),{Id:link.Id,Tick:621355968000000000+(Date.now()-100)*10000,
+    Width:1280,Height:720,Paused:false,Working:false,Frame:0});
+  let last;
+  const path=join(base,'in','request.json');
+  const pulse=setInterval(status,1000);
+  const reply=setInterval(()=>{
+    if(!existsSync(path))return;
+    const req=JSON.parse(readFileSync(path));
+    if(req.Run===last)return;
+    last=req.Run;
+    assert.equal(req.Steps[0].op,'attach');
+    write(join(base,'out',req.Run+'.json'),{Run:req.Run,Channel:link.Id,Log:'fixture',Screens:[],Frames:[],
+      Summary:{format:'ego-desktop/1',outcome:'PASS',failedStep:0,operations:['attach','snapshot'],durationMs:5,frames:0}});
+  },35);
+  const started=performance.now();
+  try{
+    const {id}=await json('scenario_save',{title:'Synthetic',steps:[{op:'attach',pid:10},{op:'snapshot'}]});
+    for(let i=0;i<1000;i++){
+      if(i%10===0){
+        write(settings,{Selected:1,Guests:[],Matrix:false,Revision:randomUUID()});
+        assert.equal((await json('session_status')).control,'offline');
+        status();write(settings,{Selected:1,Guests:[link],Matrix:false,Revision:randomUUID()});
+        assert.equal((await json('session_status')).control,'agent');
+      }
+      const result=await tool('scenario_run',{id,inputs:[{step:1,value:'10'}]});
+      assert.equal(result.content[0].text.split('\n')[0],'runId='+last);
+      if((i+1)%100===0)console.log('Runs',i+1);
+    }
+    console.log('PASS 1000 synthetic scenario runs, 100 route cycles',Math.round(performance.now()-started),'ms');
+  }finally{clearInterval(reply);clearInterval(pulse);}
 }
