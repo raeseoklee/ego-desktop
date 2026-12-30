@@ -6,7 +6,7 @@ This policy covers the Ego Desktop Windows application, local MCP server and opt
 
 ## Dashboard guest connections
 
-The 0.4.0 development build saves the selected environment and connection metadata in `environments.json` in the app directory. The `guests` folder carries steps, input values, guest policy, status, preview frames and results. Hyper-V uses PowerShell Direct to copy the worker and task files to a guest temporary folder. The app does not save the Windows prompt password in settings or send it to MCP. Live previews are unmasked. Interrupted connections can leave temporary files. Report cleanup does not cover transfer directories or guest temporary files.
+Version 0.4.0 saves the selected environment and connection metadata in `environments.json` in the app directory. The `guests` folder carries steps, input values, guest policy, status, preview frames and results. Hyper-V uses PowerShell Direct to copy the worker and task files to a guest temporary folder. The app does not save the Windows prompt password in settings or send it to MCP. Live previews are unmasked. Interrupted connections can leave temporary files. Report cleanup does not cover transfer directories or guest temporary files.
 
 ## Who can see your data
 

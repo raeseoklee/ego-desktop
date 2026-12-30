@@ -101,7 +101,7 @@ We tested Windows 11 Pro for Workstations x64 with a local sign-in. Windows must
 
 ## Should I use a child session, Windows Sandbox or Hyper-V?
 
-The 0.4.0 development build adds an environment selector to the installed dashboard. Version 0.3.0 supports Child through MCP. Real guest connections still need end-to-end validation.
+Version 0.4.0 adds an environment selector to the installed dashboard. Version 0.3.0 supports Child through MCP. Real guest connections still need end-to-end validation.
 
 | Compare | Windows child session | Windows Sandbox | Hyper-V |
 | --- | --- | --- | --- |

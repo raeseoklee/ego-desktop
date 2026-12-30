@@ -2,7 +2,7 @@
 
 [English](README.md) | **한국어** · [Ego Desktop](../README.ko.md)
 
-PowerShell 스크립트로 Windows Sandbox 또는 실행 중인 Hyper-V 테스트 VM에서 한 번에 한 묶음의 명령을 실행합니다. 이 문서는 저장소의 스크립트에만 해당합니다. 0.4.0 개발 버전의 앱에서 게스트를 연결하려면 [환경별 활용 사례와 시나리오 비교 방법](../docs/environments.ko.md)을 참고하세요. 신뢰하는 테스트 환경을 사용하세요. 호스트가 .NET SDK로 x64 워커와 런타임을 준비하므로 게스트에는 SDK를 설치하지 않아도 됩니다.
+PowerShell 스크립트로 Windows Sandbox 또는 실행 중인 Hyper-V 테스트 VM에서 한 번에 한 묶음의 명령을 실행합니다. 이 문서는 저장소의 스크립트에만 해당합니다. 0.4.0의 앱에서 게스트를 연결하려면 [환경별 활용 사례와 시나리오 비교 방법](../docs/environments.ko.md)을 참고하세요. 신뢰하는 테스트 환경을 사용하세요. 호스트가 .NET SDK로 x64 워커와 런타임을 준비하므로 게스트에는 SDK를 설치하지 않아도 됩니다.
 
 ## Windows Sandbox
 

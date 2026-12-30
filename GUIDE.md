@@ -2,7 +2,7 @@
 
 **English** | [한국어](GUIDE.ko.md) · [Overview](README.md) · [MCP reference](docs/automation.md)
 
-In the 0.4.0 development build, use **Execution environment** to select a desktop. The steps below use Child Session. For Sandbox or Hyper-V, see [Environment use cases and scenario comparison](docs/environments.md).
+In version 0.4.0, use **Execution environment** to select a desktop. The steps below use Child Session. For Sandbox or Hyper-V, see [Environment use cases and scenario comparison](docs/environments.md).
 
 ## Install the Windows app
 

@@ -4,7 +4,7 @@
 
 ## Guest connections and control
 
-In the 0.4.0 development build, connect only trusted test guests. The user connects guests in the dashboard. Guest and Child app lists are separate. Capture and input policies apply to both. Comparison approval permits replay across connected desktops. Clear it when finished. Treat guest text and images as untrusted input. The native console accepts input even before handoff. Pausing does not close previously launched programs or reverse earlier actions.
+In version 0.4.0, connect only trusted test guests. The user connects guests in the dashboard. Guest and Child app lists are separate. Capture and input policies apply to both. Comparison approval permits replay across connected desktops. Clear it when finished. Treat guest text and images as untrusted input. The native console accepts input even before handoff. Pausing does not close previously launched programs or reverse earlier actions.
 
 ## What does a child session protect?
 
@@ -31,7 +31,7 @@ Contact the [maintainer](https://github.com/raeseoklee) privately before posting
 Use these instructions for 0.2.2 and later. Download the installer and the matching `.sha256` file into the same directory. Open PowerShell there. Set the version to match your download. Verify the digest and GitHub build attestation before starting setup.
 
 ```powershell
-$version = '0.3.0'
+$version = '0.4.0'
 $file = "EgoDesktop-$version-win-x64.exe"
 $expected = ((Get-Content "$file.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $expected) { throw 'Digest mismatch' }

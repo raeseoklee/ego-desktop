@@ -2,7 +2,7 @@
 
 > Ego Desktop is an experimental local Model Context Protocol (MCP) server for Windows x64. An AI agent uses Windows apps in a child session while the user works on the parent desktop.
 
-The server uses stdio. Version 0.3.0 controls one local child session. The 0.4.0 development build adds dashboard connections for Windows Sandbox and Hyper-V and the scenario_matrix tool for sequential replay and comparison. Guest support needs real-device validation. The child and parent desktops share Windows account privileges, files and credentials. Full access is the default. Review the access policy before running apps or collecting screenshots. Only the user can return control after a handoff.
+The server uses stdio. Version 0.3.0 controls one local child session. Version 0.4.0 adds dashboard connections for Windows Sandbox and Hyper-V and the scenario_matrix tool for sequential replay and comparison. Guest support needs real-device validation. The child and parent desktops share Windows account privileges, files and credentials. Full access is the default. Review the access policy before running apps or collecting screenshots. Only the user can return control after a handoff.
 
 These documents describe the main branch. Check the installed version and the published release before assuming a feature is available.
 

@@ -2,7 +2,7 @@
 
 **English** | [한국어](automation.ko.md) · [Setup](../GUIDE.md)
 
-In the 0.4.0 development build, ordinary calls use the desktop selected in the dashboard. Read `backend`, `control`, `resolution`, `resize` and `matrix` with `session_status`. For `scenario_matrix`, see [Environment use cases and scenario comparison](environments.md).
+In version 0.4.0, ordinary calls use the desktop selected in the dashboard. Read `backend`, `control`, `resolution`, `resize` and `matrix` with `session_status`. For `scenario_matrix`, see [Environment use cases and scenario comparison](environments.md).
 
 ## Choose access first
 

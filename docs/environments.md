@@ -2,7 +2,7 @@
 
 **English** | [한국어](environments.ko.md) · [Setup](../GUIDE.md) · [Tool examples](automation.md)
 
-The 0.4.0 development build adds an **Execution environment** selector to the installed dashboard. Version 0.3.0 supports Child Session through MCP. The new guest connections are experimental. Local tests cover the worker, relay file exchange and simulated MCP targets. They do not verify an end-to-end connection to a real Sandbox or Hyper-V desktop.
+Version 0.4.0 adds an **Execution environment** selector to the installed dashboard. Version 0.3.0 supports Child Session through MCP. The new guest connections are experimental. Local tests cover the worker, relay file exchange and simulated MCP targets. They do not verify an end-to-end connection to a real Sandbox or Hyper-V desktop.
 
 ## Choose a test
 

@@ -2,7 +2,7 @@
 
 [English](automation.md) | **한국어** · [설치 안내](../GUIDE.ko.md)
 
-0.4.0 개발 버전에서 일반 명령은 대시보드에서 선택한 환경에만 적용됩니다. `session_status`로 `backend`, `control`, `resolution`, `resize`, `matrix`를 확인하세요. `scenario_matrix`로 같은 시나리오를 비교하는 방법은 [환경별 활용 사례와 시나리오 비교 방법](environments.ko.md)을 참고하세요.
+0.4.0에서 일반 명령은 대시보드에서 선택한 환경에만 적용됩니다. `session_status`로 `backend`, `control`, `resolution`, `resize`, `matrix`를 확인하세요. `scenario_matrix`로 같은 시나리오를 비교하는 방법은 [환경별 활용 사례와 시나리오 비교 방법](environments.ko.md)을 참고하세요.
 
 ## 먼저 권한을 선택하세요
 
