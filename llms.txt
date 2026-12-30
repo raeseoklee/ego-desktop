@@ -8,20 +8,20 @@ These documents describe the main branch. Check the installed version and the pu
 
 ## Start here
 
-- [Overview, compatibility and MCP tool list](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/README.md)
+- [Use cases, environment comparison and MCP tools](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/README.md)
 - [Windows installation and MCP client configuration](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/GUIDE.md)
 - [Security model and release verification](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/SECURITY.md)
 - [Privacy, recording and retention](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/PRIVACY.md)
-- [Automation steps, window focus, assertions and scenario replay](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/docs/automation.md)
+- [UI Automation support, control inspection, assertions and replay](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/docs/automation.md)
 - [Latest stable Windows release](https://github.com/raeseoklee/ego-desktop/releases/latest)
 
 ## 한국어 문서
 
-- [기능과 지원 환경](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/README.ko.md)
+- [사용 예시와 자식 세션·Sandbox·Hyper-V 비교](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/README.ko.md)
 - [설치, MCP 연결과 문제 해결](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/GUIDE.ko.md)
 - [보안과 설치 파일 검증](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/SECURITY.ko.md)
 - [개인정보 처리방침과 기록 삭제](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/PRIVACY.ko.md)
-- [앱 조작, 상태 검증과 시나리오 재실행](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/docs/automation.ko.md)
+- [UIA 지원 확인, 앱 조작과 시나리오 재실행](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/docs/automation.ko.md)
 
 ## Optional
 

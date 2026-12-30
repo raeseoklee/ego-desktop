@@ -12,6 +12,51 @@
 
 두 화면은 같은 계정을 사용합니다. 신뢰하기 어려운 코드는 별도 테스트 VM에서 예시 데이터로 시험하세요. 모델에 결과를 보내기 전에 [개인정보 처리방침](../PRIVACY.ko.md)을 확인하세요.
 
+## UIA 지원 여부 확인
+
+테스트를 맡기는 사람은 보통 UIA 코드를 작성할 필요가 없습니다. Ego Desktop의 워커가 Windows UI Automation(UIA)을 통해 대상 앱의 화면 요소를 조회합니다. 앱 개발자가 별도로 작업해야 하는지는 원하는 요소와 동작이 UIA에 제공되는지에 달려 있습니다.
+
+### 저장 버튼을 누르지 않고 상태만 확인하려면
+
+**관찰 전용**에서 이미 실행 중인 허용 앱을 대상으로 시험할 수 있습니다. 에이전트에게 “저장 버튼을 누르지 말고 활성화되어 있는지만 확인해 줘”라고 요청하세요. 아래 JSON은 에이전트가 `desktop_run`에 전달할 수 있는 예시입니다.
+
+1. 자식 세션에서 대상 앱의 프로세스 ID(PID)를 확인하세요. 아래 `1234`를 실제 PID로 바꾸세요. `snapshot`은 스크린샷 대신 화면 요소의 이름, ID, 종류, 위치와 활성 상태를 반환합니다.
+
+```json
+{
+  "steps": [
+    {"op":"attach","pid":1234},
+    {"op":"snapshot"}
+  ]
+}
+```
+
+2. 결과에서 버튼을 찾으세요. 예를 들어 버튼의 `automationId`가 `submit`이고 종류가 `ControlType.Button`이면 다음처럼 확인할 수 있습니다. 실제 앱의 ID와 PID를 사용하세요.
+
+```json
+{
+  "steps": [
+    {"op":"attach","pid":1234},
+    {"op":"find","selector":{"automationId":"submit","controlType":"Button"}},
+    {"op":"assert_element","selector":{"automationId":"submit","controlType":"Button"},"state":"enabled"}
+  ]
+}
+```
+
+버튼이 비활성 상태라면 마지막 단계에서 검증에 실패합니다. 버튼이 활성화되어 있어도 실제로 저장에 성공한다는 뜻은 아닙니다. 저장 결과를 시험하려면 테스트 데이터로 작업한 뒤 완료 문구나 저장된 값을 별도로 확인하세요.
+
+### 화면에는 보이는데 요소를 찾지 못한다면
+
+| 상황 | 확인할 사항 |
+| --- | --- |
+| 표준 Win32, Windows Forms, WPF 컨트롤 | Windows가 제공하는 [UIA 공급자](https://learn.microsoft.com/windows/win32/winauto/uiauto-providersoverview)를 통해 조회할 수 있습니다. 실제 앱의 `snapshot` 결과를 먼저 확인하세요. |
+| 같은 이름의 버튼이 여러 개 있음 | 고유한 `automationId`를 사용하세요. 이름과 `controlType`을 함께 지정해도 여러 개가 일치하면 워커가 멈춥니다. |
+| 버튼은 보이지만 `invoke`가 실패함 | 버튼이 활성 상태인지, 앱이 `InvokePattern`을 지원하는지 확인하세요. 클릭할 위치를 확인할 수 있으면 `focus` 후 요소를 지정해 `click`을 시도하세요. |
+| 직접 그린 표나 캔버스가 하나의 요소로만 보임 | 캡처를 허용한 경우 `capture_window`로 위치를 확인하세요. 좌표를 클릭할 때는 창 내부가 아닌 자식 화면의 원점을 기준으로 계산하세요. |
+| 직접 개발한 앱에서 셀 단위 검증이 필요함 | 앱에서 각 셀을 UIA 요소로 제공하고 고유한 ID와 필요한 동작을 구현하세요. [WPF 사용자 지정 컨트롤 예제](https://learn.microsoft.com/dotnet/desktop/wpf/controls/ui-automation-of-a-wpf-custom-control)를 참고하세요. |
+
+먼저 대상 창과 스크롤 위치를 확인하세요. 워커는 화면 밖에 있는 요소와 비밀번호 입력란을 조회 대상에서 제외합니다. `snapshot`은 최대 512개까지만 기록합니다. Ego Desktop에는 자체 OCR 기능이 없습니다. 이미지 해석은 연결한 에이전트의 기능에 따라 달라집니다. 해상도나 창 위치가 바뀌면 좌표를 다시 확인하세요.
+
 ## 실행과 검증
 
 `desktop_run`은 `runId`와 실행 로그를 텍스트로 반환합니다. 요청한 스크린샷은 PNG 이미지로 반환합니다. `attach`에 실행 파일의 절대 경로를 `path`로 함께 지정하면 워커가 해당 PID의 실행 파일과 경로가 일치하는지 확인합니다.

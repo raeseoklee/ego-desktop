@@ -4,10 +4,23 @@
 
 Ego Desktop is a local Model Context Protocol (MCP) server for Windows desktop automation. An AI agent operates apps in a separate [Windows child session](https://learn.microsoft.com/windows/win32/termserv/child-sessions). You can keep typing and using your mouse on your own desktop.
 
-Use it to test desktop software, reproduce support issues or repeat a task in an app without an API. You can watch the agent, take control and review the results.
+For example, the agent can look up stock levels in an inventory app while you write a report.
 
 > [!WARNING]
 > **Experimental.** Both desktops use the same Windows account. They share access to files, settings and credentials. The default **Full access** mode permits arbitrary programs and arguments. Select **Restricted** before connecting a trusted client. Use test data.
+
+## What can I ask my agent to do?
+
+Approve the test app first. Send a request like these to your MCP client. Replace the sample names and data with your test values.
+
+| Use case | Example request |
+| --- | --- |
+| **Check form validation** | “Leave the customer name blank. Select Save. Check for a message that asks for a name. Stop if the app creates a customer.” |
+| **Reproduce a support issue** | “Open Order Details at 1280 × 720. Check whether I must scroll to see Refund. Capture only the window. Do not select Refund.” |
+| **Repeat a lookup** | “Search the test inventory app for A-100, A-200 and A-300. Put the displayed stock counts in a table. List missing items separately.” |
+| **Test an app upgrade** | “Review the saved order search scenario. Run it on the new version. Compare it with the previous run. Report the failed step and the time difference.” |
+
+Your agent interprets the request and calls Ego Desktop tools. Screenshots require image permission. Use an agent that can inspect images for visual layout checks.
 
 ![Ego Desktop dashboard with a live preview and a blue border during agent activity](docs/media/dashboard.png)
 
@@ -38,6 +51,16 @@ Try this request first. It does not require a screenshot or keyboard input.
 | Compare results | `compare_runs` | Compare outcomes, steps, duration and frame counts. Review images separately. |
 
 See the [step reference and replay example](docs/automation.md). The server uses local standard input and output. It opens no network listener. Your MCP client can send results to a remote model.
+
+## Do I need to write UI Automation code?
+
+Usually, no. The Ego Desktop worker includes a Windows UI Automation (UIA) client. If the target app exposes its controls through UIA, you can test them without changing the app.
+
+> Find the Name field and Save button in the test app's customer form. Check whether Save is enabled. Do not click it.
+
+The agent can inspect controls with `snapshot`, locate the button with `find` and check its state with `assert_element`. This check needs no screenshot.
+
+A custom grid might expose only the whole table. In that case, the agent cannot select a cell by name. Use a window capture to locate the cell, or ask the app developer to expose individual cells. See [how to check UIA support](docs/automation.md#check-uia-support).
 
 ## Which access mode should I use?
 
@@ -75,7 +98,20 @@ We tested Windows 11 Pro for Workstations x64 with a local sign-in. Windows must
 
 **Can the agent work after I disconnect?** In our test, the parent session remained signed in but disconnected. The child session connected, accepted input and returned screenshots. We also replayed a scenario twice. Signing out or restarting Windows can end this setup. See [connection limits and troubleshooting](GUIDE.md#troubleshooting).
 
-**Do I need a VM?** The local MCP server uses one child session without a VM. Use an isolated test machine for untrusted software. The optional [Windows Sandbox and Hyper-V scripts](backends/README.md) run separate, finite tasks.
+## Should I use a child session, Windows Sandbox or Hyper-V?
+
+**Use a child session for interactive MCP automation in the installed app.** You do not need a VM. The Sandbox and Hyper-V adapters require PowerShell scripts from the source repository.
+
+| Compare | Windows child session | Windows Sandbox | Hyper-V |
+| --- | --- | --- | --- |
+| Best use | Repeat app tests on your PC | Run a test in a disposable environment | Reproduce an issue on a specific Windows configuration |
+| Start | Dashboard or MCP | Script starts Sandbox inside a child session | Script connects to a running test VM |
+| Interactive MCP tools | Yes | No | No |
+| Mouse, keyboard, UIA and screenshots | Yes | Yes, via guest worker | Yes, via guest worker |
+| Ego Desktop preview and Take over | Yes | No guest control | No guest control |
+| Environment and data | Shares your account, files and settings | Closing Sandbox discards its state. Results on the host remain. | Changes can persist in the separate VM. |
+
+Each guest script runs one predefined batch. Local **Take over** cannot stop a running guest batch. See [guest requirements and examples](backends/README.md).
 
 ## How do updates work?
 

@@ -12,6 +12,51 @@ Open **Access & privacy** in the dashboard. Settings apply to this installation.
 
 Both desktops share your account. For untrusted code, use a dedicated test VM with dummy data. See [privacy](../PRIVACY.md) before sending results to a model.
 
+## Check UIA support
+
+Testers usually do not need to write UI Automation (UIA) code. The Ego Desktop worker queries the controls that the target app exposes to Windows. A developer may need to add accessibility support for custom controls.
+
+### Check a button without pressing it
+
+Use **Observe only** with an approved running app. Ask your agent to check whether Save is enabled without pressing it. The examples show the arguments for `desktop_run`.
+
+1. Replace `1234` with the process ID (PID) of the app in the child session. A `snapshot` returns names, IDs, control types, bounds and enabled states without a screenshot.
+
+```json
+{
+  "steps": [
+    {"op":"attach","pid":1234},
+    {"op":"snapshot"}
+  ]
+}
+```
+
+2. Find the button in the result. This example assumes its ID is `submit` and its type is `ControlType.Button`. Replace the example ID and PID with your values.
+
+```json
+{
+  "steps": [
+    {"op":"attach","pid":1234},
+    {"op":"find","selector":{"automationId":"submit","controlType":"Button"}},
+    {"op":"assert_element","selector":{"automationId":"submit","controlType":"Button"},"state":"enabled"}
+  ]
+}
+```
+
+The assertion fails if the button is disabled. An enabled button does not prove that the app saves data. For a save test, use test data and verify the result message or stored value separately.
+
+### Troubleshoot missing controls
+
+| Symptom or control | What to check |
+| --- | --- |
+| Standard Win32, Windows Forms or WPF control | Windows includes [UIA providers](https://learn.microsoft.com/windows/win32/winauto/uiauto-providersoverview) for standard controls. Check the actual app with `snapshot`. |
+| Several buttons have the same name | Use a unique `automationId`. You can combine the name and `controlType`. The worker stops if multiple elements match. |
+| A button is visible but `invoke` fails | Check whether the button is enabled and supports `InvokePattern`. If it has a clickable point, try `focus` followed by `click` with a selector. |
+| A custom grid or canvas appears as one element | If permitted, use `capture_window` to locate the cell. Convert crop coordinates to child-screen pixels before clicking. |
+| Your own app needs cell-level tests | Expose each cell through UIA. Supply stable IDs and the required control patterns. See the [WPF custom control example](https://learn.microsoft.com/dotnet/desktop/wpf/controls/ui-automation-of-a-wpf-custom-control). |
+
+Check the target window and scroll position first. The worker excludes offscreen and password controls. A snapshot lists up to 512 elements. Ego Desktop has no built-in OCR. Image interpretation depends on the connected agent. Check coordinates again after the window moves or the resolution changes.
+
 ## Run and verify
 
 `desktop_run` returns a `runId` and text logs. Requested screenshots appear as PNG content blocks. For `attach`, include an absolute executable `path` to check the PID against the expected file.

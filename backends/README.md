@@ -6,6 +6,8 @@ The PowerShell adapters run one batch in Windows Sandbox or a running Hyper-V te
 
 ## Windows Sandbox
 
+The local child worker starts Sandbox. Restricted and Observe only modes block this launch. Guest workers do not inherit the dashboard app list or image settings. Review the guest steps and capture scope separately.
+
 Enable Windows Sandbox and configure the local child session first. Run from the repository root.
 
 ```powershell
