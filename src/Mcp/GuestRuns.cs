@@ -97,7 +97,12 @@ public sealed partial class DesktopTools
         Check();
         Exchange.Write(link.Request,cmd);
         try{
-            while(!File.Exists(reply)){Check();await Task.Delay(140,timeout.Token);}
+            // The relay can deliver a result one poll before the worker's idle heartbeat.
+            // Keep the dispatch lock and all cancellation checks until both have arrived.
+            while(!File.Exists(reply) || link.Status() is not {Working:false}){
+                Check();
+                await Task.Delay(140,timeout.Token);
+            }
             var data=Exchange.Read<GuestResult>(reply,Exchange.MaxReply);
             Exchange.ValidateReply(cmd,data);
             Check();

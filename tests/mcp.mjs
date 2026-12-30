@@ -7,6 +7,16 @@ import {once} from 'node:events';
 import {tmpdir} from 'node:os';
 import assert from 'node:assert/strict';
 
+// Windows can briefly deny replacing a status file during a concurrent read.
+function publish(temp,path){
+  for(let i=0;;i++){
+    try{return renameSync(temp,path);}
+    catch(error){
+      if(i>=10 || !['EPERM','EBUSY','EACCES'].includes(error.code))throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,10);
+    }
+  }
+}
 const source=process.env.EGO_TEST_BIN || join(import.meta.dirname,'..','bin');
 const soak=process.argv[2]==='--soak';
 const loop=process.argv[2]==='--guest-loop';
@@ -224,7 +234,7 @@ async function interactive(){
 async function environments(json,id){
   const links=[1,2].map(Kind=>({Kind,Id:randomUUID(),Machine:Kind===1?'00000000-0000-0000-0000-000000000000':randomUUID(),Label:Kind===1?'Sandbox':'VM'}));
   const folder=g=>join(bin,'guests',g.Id.replaceAll('-',''));
-  const write=(file,data)=>{writeFileSync(file+'.tmp',JSON.stringify(data));renameSync(file+'.tmp',file)};
+  const write=(file,data)=>{writeFileSync(file+'.tmp',JSON.stringify(data));publish(file+'.tmp',file)};
   const select=(Matrix,Selected=1)=>write(join(bin,'environments.json'),{Selected,Guests:links,Matrix});
   const targets=['Sandbox','HyperV'].map((backend,i)=>({backend,inputs:['args','test','Enter',String(100+i),'ok'].map((value,j)=>({step:j+1,value}))}));
   select(false);
@@ -253,6 +263,10 @@ async function environments(json,id){
       if(revoke){select(false);continue;}
       assert.equal(req.Channel,g.Id);
       assert.equal(req.Steps[3].pid,99+g.Kind);
+      const statusPath=join(folder(g),'out','status.json');
+      const idle=JSON.parse(readFileSync(statusPath));
+      write(statusPath,{...idle,Working:true});
+      setTimeout(()=>write(statusPath,idle),350);
       write(join(folder(g),'out',req.Run+'.json'),{Run:req.Run,Channel:g.Id,Log:'<script>guest</script>',
         Screens:[],Frames:[],Summary:{format:'ego-desktop/1',outcome:g.Kind===1?'PASS':'STOP',failedStep:g.Kind===1?0:5,
           operations:req.Steps.map(s=>s.op),durationMs:g.Kind*100,frames:0}});
@@ -261,6 +275,7 @@ async function environments(json,id){
   try{
     const {runs}=await json('scenario_matrix',{id,targets});
     assert.equal(sent.size,2);
+    for(const g of links)assert.equal(JSON.parse(readFileSync(join(folder(g),'out','status.json'))).Working,false);
     assert.equal(runs[0].summary.backend,'Sandbox');
     assert.equal(runs[1].summary.backend,'HyperV');
     assert.equal(runs[1].difference.durationDeltaMs,100);
@@ -284,7 +299,7 @@ async function environments(json,id){
 async function workerMatrix(){
   const json=async(name,args)=>JSON.parse((await tool(name,args)).content[0].text);
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  const write=(file,data)=>{writeFileSync(file+'.tmp',data);renameSync(file+'.tmp',file)};
+  const write=(file,data)=>{writeFileSync(file+'.tmp',data);publish(file+'.tmp',file)};
   const guests=[];
   const ticks=()=>621355968000000000+(Date.now()-100)*10000;
   writeFileSync(join(bin,'access.json'),JSON.stringify({Mode:'Observe',Images:'Off',KeepDays:0,Recording:false,MaskPasswords:true,Apps:[]}));
