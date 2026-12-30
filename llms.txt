@@ -1,0 +1,33 @@
+# Ego Desktop
+
+> Ego Desktop is an experimental local Model Context Protocol (MCP) server for Windows x64. An AI agent uses Windows apps in a child session while the user works on the parent desktop.
+
+The server uses stdio and controls one local child session. Both desktops share Windows account privileges, files and credentials. Full access is the default. Review the access policy before running apps or collecting screenshots. Only the user can return control after a handoff.
+
+These documents describe the main branch. Check the installed version and the published release before assuming a feature is available.
+
+## Start here
+
+- [Overview, compatibility and MCP tool list](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/README.md)
+- [Windows installation and MCP client configuration](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/GUIDE.md)
+- [Security model and release verification](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/SECURITY.md)
+- [Privacy, recording and retention](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/PRIVACY.md)
+- [Automation steps, window focus, assertions and scenario replay](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/docs/automation.md)
+- [Latest stable Windows release](https://github.com/raeseoklee/ego-desktop/releases/latest)
+
+## 한국어 문서
+
+- [기능과 지원 환경](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/README.ko.md)
+- [설치, MCP 연결과 문제 해결](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/GUIDE.ko.md)
+- [보안과 설치 파일 검증](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/SECURITY.ko.md)
+- [개인정보 처리방침과 기록 삭제](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/PRIVACY.ko.md)
+- [앱 조작, 상태 검증과 시나리오 재실행](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/docs/automation.ko.md)
+
+## Optional
+
+- [Build, test and release](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/docs/development.md)
+- [빌드, 테스트와 배포](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/docs/development.ko.md)
+- [Windows Sandbox and Hyper-V scripts](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/backends/README.md)
+- [Windows Sandbox와 Hyper-V 테스트](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/backends/README.ko.md)
+- [MIT license](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/LICENSE)
+- [Third-party notices](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/THIRD-PARTY-NOTICES.md)

@@ -1,6 +1,6 @@
 # Ego Desktop
 
-**English** | [한국어](README.ko.md) · [Windows x64 installer](https://github.com/raeseoklee/ego-desktop/releases/latest) · [Setup](GUIDE.md) · [MCP reference](docs/automation.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md)
+**English** | [한국어](README.ko.md) · [Windows x64 installer](https://github.com/raeseoklee/ego-desktop/releases/latest) · [Setup](GUIDE.md) · [MCP reference](docs/automation.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md) · [llms.txt](llms.txt)
 
 Ego Desktop is a local Model Context Protocol (MCP) server for Windows desktop automation. An AI agent operates apps in a separate [Windows child session](https://learn.microsoft.com/windows/win32/termserv/child-sessions). You can keep typing and using your mouse on your own desktop.
 

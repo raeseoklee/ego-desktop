@@ -1,6 +1,6 @@
 # Ego Desktop
 
-[English](README.md) | **한국어** · [Windows x64 설치 파일](https://github.com/raeseoklee/ego-desktop/releases/latest) · [설치 안내](GUIDE.ko.md) · [MCP 사용법](docs/automation.ko.md) · [보안](SECURITY.ko.md) · [개인정보 처리방침](PRIVACY.ko.md)
+[English](README.md) | **한국어** · [Windows x64 설치 파일](https://github.com/raeseoklee/ego-desktop/releases/latest) · [설치 안내](GUIDE.ko.md) · [MCP 사용법](docs/automation.ko.md) · [보안](SECURITY.ko.md) · [개인정보 처리방침](PRIVACY.ko.md) · [llms.txt](llms.txt)
 
 Ego Desktop은 AI 에이전트가 별도의 Windows 화면에서 앱을 조작할 수 있도록 해 주는 로컬 MCP(Model Context Protocol) 서버입니다. 에이전트는 [Windows 자식 세션](https://learn.microsoft.com/windows/win32/termserv/child-sessions)에서 작업합니다. 그동안 사용자는 원래 화면에서 마우스와 키보드를 계속 쓸 수 있습니다.
 
