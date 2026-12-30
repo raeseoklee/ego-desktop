@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $worker="$root\bin\guest\Worker.exe"
-if ($Rebuild -or !(Test-Path $worker) -or (Get-ChildItem "$root\src\Worker\*.cs","$root\Lease.cs" | Where-Object LastWriteTimeUtc -gt (Get-Item $worker).LastWriteTimeUtc)) {
+if ($Rebuild -or !(Test-Path $worker) -or (Get-ChildItem "$root\src\Worker\*.cs","$root\src\Shared\*.cs","$root\Lease.cs" | Where-Object LastWriteTimeUtc -gt (Get-Item $worker).LastWriteTimeUtc)) {
     $dotnet=if (Test-Path "$root\.dotnet\dotnet.exe") {"$root\.dotnet\dotnet.exe"} else {'dotnet'}
     & $dotnet publish "$root\src\Worker" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:AppHostRelativeDotNet= -p:AppHostDotNetSearch= -p:PublishDir="$root\bin\guest" -v:q
     if ($LASTEXITCODE) {throw 'Guest build failed'}

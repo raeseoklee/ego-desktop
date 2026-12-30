@@ -13,6 +13,12 @@ runs:
         if($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version"){throw "Expected v$version"}
         '{"sdk":{"version":"10.0.405","rollForward":"disable"}}' | Set-Content global.json
         dotnet --version
+    - name: Check input, access policy, retention and offscreen WPF layout
+      shell: pwsh
+      run: |
+        dotnet build src/Host -c Release
+        if ($LASTEXITCODE) { throw 'Host build failed' }
+        dotnet run --project tests/Local -c Release --no-launch-profile -- src/Host/bin/Release/net10.0-windows/EgoDesktop.dll
     - name: Build Windows x64 setup
       shell: pwsh
       run: |

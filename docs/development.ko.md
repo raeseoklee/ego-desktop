@@ -1,0 +1,58 @@
+# Ego Desktop 빌드와 검증
+
+[English](development.md) | **한국어** · [처음으로](../README.ko.md) · [MCP 사용법](automation.ko.md)
+
+## 소스에서 실행하기
+
+Windows x64에서 Windows Desktop 구성 요소가 있는 .NET 10 SDK, PowerShell과 작업 스케줄러를 준비하세요. 저장소의 `.dotnet`에 있는 SDK도 사용할 수 있습니다. 처음 빌드할 때는 NuGet에 접속해야 합니다. 설치한 호스트와 개발용 호스트를 동시에 실행하지 마세요.
+
+저장소 최상위 폴더에서 다음 명령을 실행하세요. 자식 세션 기능을 켤 때만 관리자 승인이 필요합니다. 호스트는 일반 사용자로 실행하세요.
+
+```powershell
+.\build.ps1
+.\ChildSessions.ps1
+.\Run.ps1 -ConnectOnly
+```
+
+호스트는 창을 띄우지 않고 시작합니다. 트레이 아이콘을 두 번 클릭하거나 `.\Run.ps1 -Preview`를 실행하세요. 다음 예제는 자식 세션에서 문자표를 열고 화면 요소를 조회합니다. 제한 모드에서는 문자표를 먼저 허용하세요.
+
+```powershell
+.\Invoke-Child.ps1 @(
+    @{op='launch';path="$env:windir\System32\charmap.exe"},
+    @{op='snapshot'}
+)
+```
+
+Host는 RDP 연결과 제어권 전환을 담당합니다. Worker는 자식 세션에서 명령을 실행합니다. Probe는 동시 입력을 측정하며 Mcp는 로컬 도구를 제공합니다. `bin`에는 빌드 결과와 실행 기록이 남습니다. 파일을 교체하기 전에 호스트 연결을 종료하세요. `.\build.ps1 -Target Worker` 또는 `.\build.ps1 -Target Mcp`로 한 구성 요소만 빌드할 수 있습니다.
+
+## 실제 PC에서 확인하기
+
+- `.\Run.ps1 -WaitForInput`을 실행하고 21초 동안 평소처럼 PC를 사용하세요. 사용자 입력이 감지되면 클릭과 키 입력을 각각 20회 시험합니다. 입력 시각과 활성 창의 변화만 집계하며 실제 키 값은 수집하지 않습니다.
+- `.\Test-WordPad.ps1`은 UI 자동화, 입력, 저장, 캡처와 RTF 파일 내용을 확인합니다. 다음 시험 전에 열린 문서를 닫으세요.
+- `node tests/mcp.mjs`는 MCP 초기화, 도구 검색, 워드패드 조작과 PNG 전달을 확인합니다. 기본 리본과 가려지지 않은 편집 영역이 필요합니다. 워드패드가 없으면 아래 전용 테스트 앱을 사용하세요.
+- 설치본을 시험할 때는 `EGO_TEST_BIN`에 설치 경로를 지정하고 `node tests/mcp.mjs 1280x720 1920x1080`을 실행하세요.
+- `.\Run.ps1 -Stop`으로 연결을 종료해도 앱이 계속 실행될 수 있습니다. 작업을 저장하고 자식 세션에서 로그아웃하세요. 기능을 끄려면 `.\ChildSessions.ps1 -Disable`을 실행하세요.
+
+## 개발자 검사
+
+```powershell
+dotnet build src/Host -c Release
+dotnet run --project tests/Local -c Release -- src/Host/bin/Release/net10.0-windows/EgoDesktop.dll
+.\installer\Build.ps1
+.\tests\Package.ps1
+```
+
+PowerShell 7에서 `.\tests\Soak.ps1 -Bin <빌드된-실행파일-폴더>`를 실행하면 임시 MCP 서버에 2,400회 조회를 요청합니다. `artifacts/soak-*` 아래 CSV에 누적 CPU 시간, 전용 메모리, 작업 집합, 핸들과 스레드 수를 기록합니다. 호스트, 실시간 미리보기, 녹화는 측정 범위에서 제외됩니다.
+
+자식 세션 테스트는 전용 폴더에서 취소, 직접 제어 요청, 권한 변경을 모의합니다. 실제 시험 결과를 비교하려면 `EGO_TEST_BIN`에 빌드된 실행 파일 폴더를 지정하고 `node tests/mcp.mjs --offline <테스트-결과-폴더>`를 실행하세요. 자식 세션 테스트가 출력한 폴더에서 완료 표시와 요약 파일만 임시 MCP 폴더로 복사합니다.
+
+연결된 테스트용 자식 세션이 유휴 상태일 때 `.\tests\ChildFixture.ps1 -ReadOnly`를 실행하면 임시 테스트 앱을 열어 조회와 차단 동작을 검사합니다. 입력과 비밀번호 가림 캡처는 민감한 정보가 없는 테스트 화면에서 `.\tests\ChildFixture.ps1 -IncludePointer -IncludeWindowCapture`로 확인합니다. artifacts 아래에 화면 내용이 남을 수 있습니다.
+
+MCP 재실행 시험은 `-BuildOnly`로 테스트 앱을 빌드한 뒤 진행합니다. 새 `artifacts/focus-<GUID>` 폴더에 독립 실행형 앱 빌드와 `artifacts/fixture-stage`의 `EgoFixture.*` 파일을 복사하고 `EGO_TEST_BIN`에 해당 폴더의 절대 경로를 지정하세요. 이 테스트 호스트만 실행하고 제한 모드에서 해당 EgoFixture.exe를 허용하세요. 연결 후 `.\tests\ChildFixture.ps1 -NoBuild -McpReplay`로 시나리오를 저장하고 같은 입력란에서 서로 다른 값 두 개를 검증합니다. 시험마다 새 폴더를 사용하세요.
+
+
+## 배포
+
+PowerShell 7, Node.js 22 이상, Inno Setup 6.7.3과 [빌드 작업에 지정한 SDK](../.github/actions/build-installer/action.yml)를 사용하세요. 설치 파일을 만들 때마다 새 폴더를 사용하므로 개인 보고서와 테스트 결과가 섞이지 않습니다.
+
+[Windows 설치 파일 워크플로](../.github/workflows/windows.yml)는 main에 변경 사항을 푸시하거나 풀 리퀘스트를 열면 빌드와 임시 설치 검사를 실행합니다. 이때는 설치 파일을 공개하지 않습니다. 실제 세션 시험을 마치고 main 검사가 통과하면 최신 커밋과 `Directory.Build.props`의 버전을 확인하세요. **버전에 맞는 새 정식 태그를 푸시하면 릴리스가 자동으로 공개됩니다.** [배포 전 확인 사항](../SECURITY.ko.md)을 참고하세요.

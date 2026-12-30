@@ -1,0 +1,60 @@
+# Build and test Ego Desktop
+
+**English** | [한국어](development.ko.md) · [Overview](../README.md) · [MCP reference](automation.md)
+
+## Run from source
+
+Use Windows x64, PowerShell, Task Scheduler and the .NET 10 SDK with Windows Desktop. The scripts can use an SDK in `.dotnet`. The first build requires NuGet access. Run only one host at a time. Close the installed host before starting a development build.
+
+Run these commands from the repository root. Approve elevation only for the machine setting. Start the host as a regular user.
+
+```powershell
+.\build.ps1
+.\ChildSessions.ps1
+.\Run.ps1 -ConnectOnly
+```
+
+The host starts hidden. Double-click the tray icon or run `.\Run.ps1 -Preview`. This example opens Character Map and reads its controls. Approve Character Map first in Restricted mode.
+
+```powershell
+.\Invoke-Child.ps1 @(
+    @{op='launch';path="$env:windir\System32\charmap.exe"},
+    @{op='snapshot'}
+)
+```
+
+Host manages RDP and control transfer. Worker runs actions in the child session. Probe measures simultaneous input. Mcp exposes the local tools. Generated files and reports stay in `bin`. Disconnect the host before replacing files. For incremental builds, run `.\build.ps1 -Target Worker` or `.\build.ps1 -Target Mcp`.
+
+## Interactive tests
+
+- Run `.\Run.ps1 -WaitForInput`. Use your desktop for 21 seconds. After local activity, the probe tests 20 clicks and 20 keystrokes. It counts changes in input timestamps and foreground windows. It does not collect key values.
+- Run `.\Test-WordPad.ps1` to test UI Automation, typing, saving, screenshots and RTF readback. Close the document before the next test.
+- Run `node tests/mcp.mjs` to test MCP initialization, discovery, WordPad control and PNG delivery. Use the standard WordPad ribbon and an unobstructed editor. If WordPad is unavailable, use the dedicated fixture below.
+- To test installed binaries, set `EGO_TEST_BIN` to the installation directory. Run `node tests/mcp.mjs 1280x720 1920x1080`.
+- Run `.\Run.ps1 -Stop` to disconnect. Apps can remain open. Save your work and sign out of the child session. Run `.\ChildSessions.ps1 -Disable` to reverse the machine setting.
+
+## Developer checks
+
+```powershell
+dotnet build src/Host -c Release
+dotnet run --project tests/Local -c Release -- src/Host/bin/Release/net10.0-windows/EgoDesktop.dll
+.\installer\Build.ps1
+.\tests\Package.ps1
+```
+
+Run `.\tests\Soak.ps1 -Bin <published-directory>` in PowerShell 7 to sample a temporary MCP server during 2,400 read requests. The CSV under `artifacts/soak-*` reports cumulative CPU time, private memory, working set, handles and threads. This test excludes the host, live preview and recording.
+
+The child test simulates cancellation, a handoff request and a policy change inside its own test directory. Set `EGO_TEST_BIN` to the published directory. Run `node tests/mcp.mjs --offline <fixture-directory>` to compare results. Use the directory that the child test prints. Only the completion markers and summaries are copied into the temporary MCP directory.
+
+Connect an idle test desktop. Run `.\tests\ChildFixture.ps1 -ReadOnly` to start a temporary test app and check inspection and denials. For input and a masked screenshot, use `.\tests\ChildFixture.ps1 -IncludePointer -IncludeWindowCapture` on a clean test desktop. Outputs under artifacts may contain screen content.
+
+For a separate MCP replay test, build the fixture with `-BuildOnly`. Create a new `artifacts/focus-<GUID>` directory. Copy the self-contained app build there. Add the `EgoFixture.*` files from `artifacts/fixture-stage`. Set `EGO_TEST_BIN` to that absolute directory. Use only this test host, with Restricted access allowing its EgoFixture.exe. Once connected, run `.\tests\ChildFixture.ps1 -NoBuild -McpReplay`. This saves a local scenario and checks two different inputs against the same editor. Use a new directory per trial.
+
+
+## Release process
+
+Use PowerShell 7, Node.js 22 or later, Inno Setup 6.7.3 and the [pinned SDK](../.github/actions/build-installer/action.yml). Each installer build uses a fresh directory to exclude personal reports and test data.
+
+The [Windows workflow](../.github/workflows/windows.yml) builds and tests pushes to main and pull requests. It checks both setup languages and MCP discovery without a child desktop. Ordinary builds do not publish installers.
+
+Complete interactive tests. Wait for main to pass. Confirm the version in `Directory.Build.props`. **Pushing the matching new stable tag at the tip of main publishes the release automatically.** See the [release checks](../SECURITY.md#release-maintainers).

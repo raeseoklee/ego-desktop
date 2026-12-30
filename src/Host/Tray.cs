@@ -33,6 +33,14 @@ partial class Host
         ShowDriver(false);
         tray.ContextMenuStrip=BuildMenu();
         tray.DoubleClick+=delegate {ShowDesktop(false);};
+        tray.BalloonTipClicked+=delegate{OpenHome();};
+        var checks=new System.Threading.CancellationTokenSource();
+        Loaded+=delegate{
+            _=Updates.Monitor(release=>{
+                tray.ShowBalloonTip(8000,"Ego Desktop",string.Format(Loc.Text("NewVersion"),release.Version),ToolTipIcon.Info);
+            },checks.Token);
+        };
+        Closed+=delegate{checks.Cancel();};
     }
     void ShowDriver(bool user)
     {

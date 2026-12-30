@@ -36,7 +36,7 @@ partial class Host
         else if(drive==Drive.Larger) w=Math.Max(w,h*ratio);
         w=Math.Round(Math.Min(w,Math.Min(maxW,maxH*ratio)));
         // A narrow screen may not reach the minimum width. It then uses the height it can get, centered.
-        w=Math.Max(w,minW);
+        w=Math.Max(w,Math.Min(minW,maxW));
         h=Math.Min(w/ratio,maxH);
         return ((int)w+limits.ExtraWidth,(int)Math.Round(h)+limits.ExtraHeight);
     }

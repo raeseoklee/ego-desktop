@@ -1,35 +1,51 @@
 # Security considerations
 
-[Privacy policy](PRIVACY.md)
+**English** | [한국어](SECURITY.ko.md) · [Privacy policy](PRIVACY.md)
+
+## What does a child session protect?
 
 Treat access to the MCP server as permission to run programs with your Windows account. Connect only trusted local clients and review tool requests. There is no network listener. Child sessions separate input but share account privileges. Startup apps may run again and single-instance apps can affect an existing session. Do not use a child session to inspect untrusted binaries.
+
+**Access & privacy** defaults to Full access for compatibility. Restricted and Observe only require approved executable paths, including for attachment. Restricted blocks launch arguments, linked paths and common command hosts. Observe only also blocks launches, input and resizing. Review approved applications and their extensions, child processes, macros and file access. An executable path does not establish binary identity. Choose applications in directories controlled by trusted administrators.
+
+The MCP interface cannot grant itself new permissions. Local settings and coordination files are writable by this Windows account. A process running as that user can change or remove them. Removing the settings file restores compatibility defaults. Use a disposable guest for untrusted workloads. Other installations, the diagnostic probe and optional guest adapters are separate from this installation's policy.
+
+Treat saved scenarios, UI labels and report contents as untrusted input. Inspect the executable paths and actions before replay. Never reuse a PID without verifying the target. Disable images and recording for sensitive work. A window crop may contain overlapping windows and masking depends on the application exposing password fields through Windows UI Automation.
 
 The worker starts through a temporary interactive Task Scheduler task. It verifies the process session before acting. The exclusive file lock coordinates cooperating workers and manual control. It is not a security boundary. A takeover cannot undo actions already submitted to an app.
 
 An open dashboard automatically previews the child desktop over a current-user named pipe. A separate read-only worker runs without the input lock. Minimize or close the dashboard before sharing your screen.
 
-The execution directory can contain full child-screen images, UI text, application paths, documents, and diagnostic logs. Step arguments are staged on disk until cleanup. Crashes may leave files or temporary tasks behind. Keep the checkout private, avoid secrets in commands, and review all evidence before sharing. Never attach unredacted customer data to issues.
+The execution directory can contain child-screen images, UI text, application paths, documents and diagnostic logs. The server writes step arguments to disk until cleanup. Crashes may leave files or temporary tasks behind. Keep the checkout private, avoid secrets in commands, and review all evidence before sharing. Never attach unredacted customer data to issues.
 
-For sensitive reports, contact the maintainer privately before posting technical details.
+## Report a security problem
+
+Contact the [maintainer](https://github.com/raeseoklee) privately before posting technical details. Include the app version, Windows edition and steps with test data. Do not publish credentials, customer data or raw logs.
 
 ## Release verification
 
-Starting with the first stable tag after v0.2.1, verify the Windows installer with the GitHub CLI before running it. Replace the example version with the one you downloaded.
+Use these instructions for 0.2.2 and later. Download the installer and the matching `.sha256` file into the same directory. Open PowerShell there. Set the version to match your download. Verify the digest and GitHub build attestation before starting setup.
 
 ```powershell
-$version = '0.2.3'
+$version = '0.3.0'
 $file = "EgoDesktop-$version-win-x64.exe"
+$expected = ((Get-Content "$file.sha256" -Raw) -split '\s+')[0]
+if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $expected) { throw 'Digest mismatch' }
 gh attestation verify $file --repo raeseoklee/ego-desktop --signer-workflow raeseoklee/ego-desktop/.github/workflows/windows.yml --source-ref "refs/tags/v$version" --deny-self-hosted-runners
 if ($LASTEXITCODE) { throw 'Provenance verification failed' }
 ```
 
 The attestation binds a file digest to the repository, workflow and tag. It does not certify that the code is safe or provide a Windows Authenticode signature. Version 0.2.1 predates these controls. Its installer SHA-256 is `eb6d66acc7198bf4d12f07236d15e4b8e46a4f23dc7412fce80275ac7755cfb9`.
 
+## What does the updater verify?
+
+The updater accepts newer stable releases from this repository only. It requires an immutable release and an exact x64 installer name. It checks the file size and SHA-256 against GitHub metadata before launch. The file and digest come from the same provider. The updater does not check the build attestation. Use the command above to verify it separately.
+
 ## Release maintainers
 
 - Push a stable version tag only after checking the tip of main. Tags initiate automatic publication. Keep main at the same commit until publication completes. Use a new version for corrections to an immutable release.
 - Keep build jobs read-only. Only the release job receives publishing and attestation permissions. It checks the transferred file against the build digest and never executes it. The tag build transfers its installer through a temporary Actions artifact with one-day retention.
-- Review changes to workflows, SDK and installer pins, NuGet package hashes and [license notices](THIRD-PARTY-NOTICES.md) together. Use the SDK version selected by CI. Packaging restores the MCP single-file dependencies in locked mode and fails for high or critical NuGet advisories or audit source errors.
+- Review workflow changes, SDK and installer versions, NuGet hashes and [license notices](THIRD-PARTY-NOTICES.md) together. Use the SDK version selected by CI. Packaging restores the MCP single-file dependencies in locked mode and fails for high or critical NuGet advisories or audit source errors.
 - When deliberately updating MCP dependencies, regenerate the lock file from the repository root and inspect the diff before committing.
 
 ```powershell

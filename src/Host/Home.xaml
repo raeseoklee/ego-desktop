@@ -66,7 +66,13 @@
     </Grid>
    </Button>
    <DockPanel Grid.Row="3">
-    <TextBlock Name="Edition" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="12" Foreground="{x:Static c:Palette.Sub}"/>
+    <Button DockPanel.Dock="Right" VerticalAlignment="Center" Click="OpenReleases" Style="{StaticResource text}"
+            Padding="5,0" ToolTip="{DynamicResource Loc.Updates}" AutomationProperties.Name="{DynamicResource Loc.Updates}">
+     <StackPanel Orientation="Horizontal">
+      <TextBlock Name="Edition" FontSize="12" Foreground="{x:Static c:Palette.Sub}"/>
+      <Path Data="M0,5 L4,9 L8,5 M4,0 V9 M0,12 H8" VerticalAlignment="Center" Margin="5,0,0,0" Stroke="{Binding Foreground,ElementName=Edition}" StrokeThickness="1.2"/>
+     </StackPanel>
+    </Button>
     <StackPanel Orientation="Horizontal">
      <Button Name="Primary" Padding="12,0" Click="Connect" Style="{StaticResource main}"/>
      <Button Name="Manual" Padding="12,0" Click="TakeOver" Style="{StaticResource main}" Content="{DynamicResource Loc.TakeOver}"/>
@@ -103,6 +109,7 @@
        <Button Grid.Column="4" Click="CopyPath" Style="{StaticResource soft}" Padding="3,0" Content="{DynamicResource Loc.CopyPath}" ToolTip="EgoDesktop.Mcp.exe"/>
       </Grid>
       <Button Name="CheckButton" Click="Check" Style="{StaticResource row}" Content="{DynamicResource Loc.Test}" Tag="{DynamicResource Loc.TestHint}"/>
+      <Button Name="Permissions" Click="Access" Style="{StaticResource row}" Content="{DynamicResource Loc.Access}"/>
       <Button Click="Reports" Style="{StaticResource row}" Content="{DynamicResource Loc.Report}" Tag="{DynamicResource Loc.ReportHint}"/>
      </StackPanel>
     </ScrollViewer>

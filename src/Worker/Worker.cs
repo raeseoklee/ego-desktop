@@ -6,20 +6,19 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Text.Json;
-using System.Windows.Automation;
 using System.Windows.Forms;
 
-#pragma warning disable 0649 // Populated by System.Text.Json
-class Step
-{
-    public string op, path, args, text, key;
-    public int pid, x, y, ms;
-}
-#pragma warning restore 0649
-class Worker
+partial class Worker
 {
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+    static void UsePhysicalPixels()
+    {
+        if(!SetProcessDpiAwarenessContext(new IntPtr(-4)))SetProcessDPIAware();
+    }
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr handle);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr handle);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, int flags);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
@@ -33,6 +32,7 @@ class Worker
         [FieldOffset(8)] public ushort key;
         [FieldOffset(10)] public ushort scan;
         [FieldOffset(12)] public int flags;
+        [FieldOffset(16)] public int mouseData;
         [FieldOffset(20)] public int mouseFlags;
     }
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int height, uint flags);
@@ -44,15 +44,25 @@ class Worker
     static Process app;
     static Lease lease;
     static Evidence evidence;
+    static DesktopPolicy policy;
+    static DateTime policyVersion;
+    static string cancelFile;
+    static void CheckControl()
+    {
+        lease.Check();
+        if(File.Exists(cancelFile))throw new OperationCanceledException("Cancelled");
+        if(File.GetLastWriteTimeUtc(DesktopPolicy.FileName)!=policyVersion)
+            throw new OperationCanceledException("Access settings changed");
+    }
     static void Log(string line) { File.AppendAllText(Path.Combine(dir, "events.log"), DateTime.Now.ToString("HH:mm:ss.fff") + " " + line + Environment.NewLine); }
     static void Pause(int ms)
     {
         if (ms < 0 || ms > 30000) throw new ArgumentException("Bad delay");
-        for (int i = 0; i < ms; i += 50) { lease.Check(); evidence.Sample(() => Window(true)); Thread.Sleep(Math.Min(50, ms - i)); }
+        for (int i = 0; i < ms; i += 50) { CheckControl(); evidence.Sample(()=>Capture(policy.Images==ImageScope.Window)); Thread.Sleep(Math.Min(50, ms - i)); }
     }
     static IntPtr Window(bool active)
     {
-        lease.Check();
+        CheckControl();
         if (app == null || app.HasExited || app.SessionId != session) throw new Exception("No live target in this session");
         app.Refresh();
         IntPtr h = app.MainWindowHandle;
@@ -61,12 +71,32 @@ class Worker
         var foreground = GetForegroundWindow();
         if (foreground != IntPtr.Zero && GetWindowThreadProcessId(foreground, out int owner) != 0 && owner == app.Id)
             return foreground;
-        if (active) throw new Exception("Lost foreground");
+        if (active) throw new Exception("Lost foreground. Verify the target and request focus before retrying.");
         return h;
+    }
+    static void FocusTarget()
+    {
+        var target=Window(false);
+        if(IsIconic(target)){
+            ShowWindowAsync(target,9);
+            for(int i=0;i<20 && IsIconic(target);i++)Pause(50);
+        }
+        target=Window(false);
+        if(IsIconic(target))throw new InvalidOperationException("Target remains minimized");
+        if(GetForegroundWindow()==target){Window(true);return;}
+        CheckControl();
+        bool requested=SetForegroundWindow(target);
+        Log("Foreground request accepted="+requested);
+        for(int i=0;i<15;i++){
+            if(GetForegroundWindow()==target){Window(true);return;}
+            if(i==4 && !requested)ActivateCaption(target);
+            Pause(50);
+        }
+        throw new InvalidOperationException("Windows denied focus. Click a verified safe point in the target window before retrying.");
     }
     static void Send(params Input[] items)
     {
-        lease.Check();
+        CheckControl();
         if (SendInput((uint)items.Length, items, 40) != items.Length) throw new Exception("Input failed");
     }
     static void Press(string chord)
@@ -84,7 +114,8 @@ class Worker
     }
     static void Execute(Step s)
     {
-        lease.Check();
+        CheckControl();
+        policy.Check(s);
         switch (s.op)
         {
             case "measure":
@@ -94,18 +125,25 @@ class Worker
             case "start":
             case "launch":
                 if (!Path.IsPathRooted(s.path) || !File.Exists(s.path)) throw new Exception("Use an absolute executable path");
+                app?.Dispose();
                 app = Process.Start(new ProcessStartInfo(s.path, s.args ?? "") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(s.path) });
+                if(app.SessionId!=session)throw new Exception("Wrong launch session");
+                if(policy.Mode!=AccessMode.Full)policy.CheckApp(app.MainModule.FileName);
                 Log("launched pid=" + app.Id);
                 if (s.op == "start") break;
                 for (int i = 0; i < 100; i++) { app.Refresh(); if (app.HasExited || app.MainWindowHandle != IntPtr.Zero) break; Pause(100); }
                 Window(false); break;
             case "attach":
+                app?.Dispose();
                 app = Process.GetProcessById(s.pid);
+                if(app.SessionId!=session)throw new Exception("Wrong target session");
+                policy.CheckApp(app.MainModule.FileName);
                 Window(false);
                 if (!string.IsNullOrEmpty(s.path) && !string.Equals(app.MainModule.FileName, s.path, StringComparison.OrdinalIgnoreCase))
                     throw new Exception("Unexpected executable");
                 Log("attached pid=" + s.pid);
                 break;
+            case "focus": FocusTarget(); break;
             case "minimize": ShowWindowAsync(Window(false), 6); break;
             case "restore":
             case "maximize":
@@ -123,16 +161,11 @@ class Worker
             case "record": Window(true); evidence.Record(true); break;
             case "stop_record": evidence.Record(false); break;
             case "wait": Pause(s.ms); break;
-            case "click":
-                var p = new Point(s.x, s.y);
-                var h = Window(false);
-                int covering;
-                GetWindowThreadProcessId(WindowFromPoint(p), out covering);
-                if (covering != app.Id) throw new Exception("Click blocked by PID " + covering);
-                var hit = GetAncestor(WindowFromPoint(p), 2);
-                if (hit != IntPtr.Zero && GetWindowThreadProcessId(hit, out int owner) != 0 && owner == app.Id) h = hit;
-                if (GetAncestor(WindowFromPoint(p), 2) != h || !SetCursorPos(p.X, p.Y) || Cursor.Position != p || GetAncestor(WindowFromPoint(p), 2) != h) throw new Exception("Pointer outside target, expected " + h + " found " + GetAncestor(WindowFromPoint(p), 2) + " cursor " + Cursor.Position);
-                Send(new Input { mouseFlags = 2 }, new Input { mouseFlags = 4 }); break;
+            case "find": case "invoke": case "set_value": case "wait_for": case "assert_element":
+            case "click" when s.selector!=null:
+                ElementAction(s);break;
+            case "click": case "right_click": case "double_click": case "move": case "scroll": case "drag":
+                PointerAction(s,new Point(s.x.Value,s.y.Value));break;
             case "type":
                 foreach (char c in s.text)
                 {
@@ -141,32 +174,12 @@ class Worker
                 }
                 break;
             case "press": Press(s.key); break;
-            case "snapshot":
-                var root = AutomationElement.FromHandle(Window(false));
-                var nodes = root.FindAll(TreeScope.Descendants, Condition.TrueCondition);
-                foreach (AutomationElement node in nodes)
-                {
-                    var a = node.Current;
-                    if (!a.IsOffscreen && !a.IsPassword && !a.BoundingRectangle.IsEmpty)
-                        Log(a.ControlType.ProgrammaticName + " " + a.AutomationId + " " + a.Name + " " + a.BoundingRectangle);
-                }
-                break;
+            case "snapshot": Snapshot();break;
             case "capture_window":
             case "capture":
-                Window(true);
-                Rectangle bounds = Screen.PrimaryScreen.Bounds;
-                if (s.op == "capture_window")
-                {
-                    if (!GetWindowRect(Window(true), out var r)) throw new Exception("Cannot measure target");
-                    bounds = Rectangle.Intersect(bounds, Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom));
-                }
                 string file = Path.Combine(dir, "screen-" + (++seq) + ".png");
-                using (var b = new Bitmap(bounds.Width, bounds.Height))
-                {
-                    using (var g = Graphics.FromImage(b)) g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
-                    Window(true); b.Save(file, ImageFormat.Png);
-                }
-                Log(file); break;
+                using(var bitmap=Capture(s.op=="capture_window"))bitmap.Save(file,ImageFormat.Png);
+                Log(file);break;
             default: throw new Exception("Unknown operation " + s.op);
         }
         Log(s.op + " ok"); Pause(180);
@@ -179,7 +192,7 @@ class Worker
             || !int.TryParse(args[1],out int parent) || session==parent) return;
         if(args.Length==4){
             if(parent<=0 || args[3]!="--thumbnail" || !Guid.TryParse(args[2],out Guid channel))return;
-            SetProcessDPIAware();
+            UsePhysicalPixels();
             try {Thumbnail.Run(parent,channel);}
             catch(Exception e) when(e is IOException or TimeoutException or UnauthorizedAccessException
                 or ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or ExternalException) {}
@@ -191,17 +204,24 @@ class Worker
         string result = "failed";
         try
         {
-            SetProcessDPIAware();
+            UsePhysicalPixels();
+            cancelFile=Path.Combine(dir,"cancel");
             Log("session=" + session);
             using (lease = new Lease(session))
             {
                 var steps = JsonSerializer.Deserialize<Step[]>(File.ReadAllText(Path.Combine(dir, "steps.json")), new JsonSerializerOptions { IncludeFields = true });
+                Step.ValidateBatch(steps,false);
+                policyVersion=File.GetLastWriteTimeUtc(DesktopPolicy.FileName);
+                policy=DesktopPolicy.Load();
+                policy.CheckAll(steps);
+                CheckControl();
                 using var activity=Array.Exists(steps,s=>s.op!="measure")?Lease.MarkWorking(session):null;
                 foreach (var s in steps) { evidence.Begin(s); Execute(s); }
             }
             result = "ok";
         }
         catch (Exception e) { error = e.Message; Log("STOP " + error); }
+        app?.Dispose();
         try { evidence.Finish(error); Log(Path.Combine(dir, "report.html")); }
         catch (Exception e) { Log("Report failed " + e.Message); result = "failed"; }
         File.WriteAllText(Path.Combine(dir, "result"), result);
