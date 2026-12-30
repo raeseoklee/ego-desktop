@@ -25,6 +25,7 @@ try {
         [pscustomobject]@{Dir=$folder;Id=$sessions[0];User=$user}
     }
     $dir=$guest.Dir
+    Copy-Item "$Package\access.json" -Destination "$dir\access.json" -ToSession $remote
     Copy-Item "$Package\Worker.exe" -Destination "$dir\Worker.exe" -ToSession $remote
     Copy-Item "$Package\steps.json" -Destination "$dir\$Run\steps.json" -ToSession $remote
     Invoke-Command -Session $remote -ArgumentList "$Run",$dir,$guest.Id,$guest.User -ScriptBlock {

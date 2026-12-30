@@ -12,10 +12,10 @@ public sealed partial class DesktopTools
         var link=routes.Link(routes.Selected);
         var state=link?.Status();
         return JsonSerializer.Serialize(new {
-            backend=routes.Selected.ToString(),machine=link?.Label,matrix=routes.Matrix,resize=false,
+            paused=Activity.Blocked,backend=routes.Selected.ToString(),machine=link?.Label,matrix=routes.Matrix,resize=false,
             access=policy.Mode.ToString(),images=policy.Images.ToString(),recording=policy.Recording,maskPasswords=policy.MaskPasswords,
             parent=Parent,child=0,resolution=state==null?null:$"{state.Width}x{state.Height}",
-            control=state==null?"offline":link!.Paused || state.Paused?"user":"agent",working=state?.Working
+            control=Activity.Blocked?"user":state==null?"offline":link!.Paused || state.Paused?"user":"agent",working=state?.Working
         });
     }
 
@@ -43,7 +43,7 @@ public sealed partial class DesktopTools
                 else if(routes.MatrixChild!=child || child==0 || File.Exists(Pause(child)))throw new InvalidOperationException("Child unavailable");
                 var steps=template.Bind(target.inputs);
                 Step.ValidateBatch(steps,true);
-                policy.CheckAll(steps,kind!=Backend.Child);
+                policy.Target(kind).CheckAll(steps,kind!=Backend.Child);
                 plans.Add(kind,steps);
             }
             using var gate=new FileStream(Path.Combine(Bin,"matrix.lock"),FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);
@@ -63,11 +63,11 @@ public sealed partial class DesktopTools
         }finally{Gate.Release();}
     }
 
-    static async Task<CallToolResult> Execute(Routes routes,Backend kind,Step[] steps,CancellationToken token,bool matrix,Guid? runId=null){
+    static async Task<CallToolResult> Execute(Routes routes,Backend kind,Step[] steps,CancellationToken token,bool matrix,Guid? runId=null,AppConsent? consent=null){
         bool Allowed(){
             try{
                 var now=Routes.Load();
-                return now.Revision==routes.Revision && now.Selected==routes.Selected && (matrix?
+                return !Activity.Blocked && now.Revision==routes.Revision && now.Selected==routes.Selected && (matrix?
                     routes.Matrix && now.Matrix && routes.MatrixChild==now.MatrixChild &&
                     (now.MatrixChild==0 || Child()==now.MatrixChild && !File.Exists(Pause(now.MatrixChild))) && routes.Guests.SequenceEqual(now.Guests) &&
                     now.Guests.All(g=>!g.Paused && g.Status() is {Paused:false}):
@@ -76,14 +76,16 @@ public sealed partial class DesktopTools
         }
         token.ThrowIfCancellationRequested();
         if(!Allowed())throw new OperationCanceledException("Environment approval changed");
+        Activity.Note(Decision.Run,kind);
         var run=runId??Guid.NewGuid();
-        if(kind==Backend.Child)return await RunWorker(steps,token,Allowed,run);
+        if(kind==Backend.Child)return await RunWorker(steps,token,Allowed,run,consent);
         var link=routes.Require(kind);
         using var gate=new FileStream(Path.Combine(link.Folder,"dispatch.lock"),FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);
         Ready(link);
         var version=File.GetLastWriteTimeUtc(DesktopPolicy.FileName);
         var policy=DesktopPolicy.Load();
-        var cmd=new GuestRequest(link.Id,run,DateTime.UtcNow.AddSeconds(50).Ticks,policy with {Apps=[]},steps);
+        if(consent!=null)policy=consent.Apply(policy);
+        var cmd=new GuestRequest(link.Id,run,DateTime.UtcNow.AddSeconds(50).Ticks,policy.Target(kind),steps);
         Exchange.Validate(cmd);
         string reply=link.Output(run+".json");
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);

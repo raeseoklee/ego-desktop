@@ -8,7 +8,7 @@ try {
     if($id -le 0){throw 'No desktop'}
     $root="C:\EgoRun-$run"
     New-Item -ItemType Directory "$root\$run" -Force | Out-Null
-    Copy-Item "$PSScriptRoot\Worker.exe" $root
+    Copy-Item "$PSScriptRoot\Worker.exe","$PSScriptRoot\access.json" $root
     Copy-Item "$PSScriptRoot\steps.json" "$root\$run"
     $p=Start-Process "$root\Worker.exe" -ArgumentList "$id 0 $run" -WindowStyle Hidden -PassThru
     if (!$p.WaitForExit(60000)) {$p.Kill(); throw 'Worker timed out'}

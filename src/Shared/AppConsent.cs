@@ -1,0 +1,56 @@
+#nullable enable
+using System;
+using System.IO;
+using System.Linq;
+
+// Single-target launch approvals. No request is kept waiting for a human.
+internal sealed record AppConsent(Guid Revision,Backend Kind,string Executable,long Expires,string? Hash=null,bool Once=false)
+{
+    internal static string Pending=>Path.Combine(AppContext.BaseDirectory,"permission-request.json");
+    internal static string Approval=>Path.Combine(AppContext.BaseDirectory,"permission-grant.json");
+    internal bool Matches(Routes routes)=>Revision!=Guid.Empty && routes.Revision==Revision && routes.Selected==Kind &&
+        Expires>DateTime.UtcNow.Ticks && !Activity.Blocked;
+    internal static AppConsent? Read(string file){
+        try{return Exchange.Read<AppConsent>(file,16384);}
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException){return null;}
+    }
+    internal static bool Eligible(string file)=>!string.IsNullOrWhiteSpace(file) && file.Length is >3 and <=1024 &&
+        char.IsAsciiLetter(file[0]) && file[1]==':' && file[2]=='\\' && !file.Any(c=>char.IsControl(c) || char.GetUnicodeCategory(c)==System.Globalization.UnicodeCategory.Format)
+        && file.EndsWith(".exe",StringComparison.OrdinalIgnoreCase) && !file[2..].Contains(':') && Path.GetFullPath(file)==file;
+
+    internal AppConsent Grant(bool once){
+        if(!Eligible(Executable) || !Matches(Routes.Load()))throw new InvalidOperationException();
+        return this with {Hash=Kind==Backend.Child?DesktopPolicy.Fingerprint(Executable):null,Once=once,
+            Expires=DateTime.UtcNow.AddMinutes(once?5:480).Ticks};
+    }
+    internal DesktopPolicy Apply(DesktopPolicy policy){
+        if(policy.Mode!=AccessMode.Restricted || !Eligible(Executable))throw new UnauthorizedAccessException();
+        if(Kind==Backend.Child){
+            if(Hash==null || DesktopPolicy.Fingerprint(Executable)!=Hash)throw new UnauthorizedAccessException("App changed");
+            var pins=new System.Collections.Generic.Dictionary<string,string>(policy.Fingerprints){[Executable]=Hash};
+            return policy with {Apps=[..policy.Apps,Executable],Fingerprints=pins};
+        }
+        if(Kind==Backend.Sandbox)return policy with {SandboxApps=[..policy.SandboxApps??policy.GuestApps,Executable]};
+        if(Kind==Backend.HyperV)return policy with {HyperVApps=[..policy.HyperVApps??policy.GuestApps,Executable]};
+        throw new InvalidDataException();
+    }
+    internal static AppConsent? Review(Routes routes,DesktopPolicy policy,Step[] steps){
+        if(policy.Mode!=AccessMode.Restricted || routes.Revision==Guid.Empty || Activity.Blocked ||
+            steps[0] is not {op:"launch",path:string path} || !string.IsNullOrEmpty(steps[0].args) ||
+            steps.Count(s=>s.op=="launch")!=1 || !Eligible(path))return null;
+        var paths=routes.Selected==Backend.Child?policy.Apps:policy.Target(routes.Selected).GuestApps;
+        if(paths.Contains(path,StringComparer.OrdinalIgnoreCase))return null;
+        if(routes.Selected==Backend.Child)DesktopPolicy.ApprovedPath(path);
+        using var gate=new FileStream(Approval+".lock",FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);
+        var approved=Read(Approval);
+        if(approved!=null && approved.Matches(routes) && approved.Executable==path){
+            if(approved.Once)File.Delete(Approval);
+            return approved;
+        }
+        var current=Read(Pending);
+        if(current==null || !current.Matches(routes))
+            Exchange.Write(Pending,new AppConsent(routes.Revision,routes.Selected,path,DateTime.UtcNow.AddMinutes(5).Ticks));
+        Activity.Note(Decision.Rejected,routes.Selected);
+        throw new UnauthorizedAccessException("Ask the user to review the app in the dashboard, then retry.");
+    }
+}

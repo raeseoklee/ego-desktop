@@ -36,8 +36,13 @@ partial class Home
         Target.SelectionChanged+=ChooseTarget;
         SetTarget();
     }
-    void PublishRoutes()=>new Routes(selected,guests.Values.ToArray(),Multi.IsChecked==true,approvedChild,Guid.NewGuid()).Save();
+    void PublishRoutes(){
+        new Routes(selected,guests.Values.ToArray(),Multi.IsChecked==true,approvedChild,Guid.NewGuid()).Save();
+        File.Delete(AppConsent.Pending);
+        File.Delete(AppConsent.Approval);
+    }
     void Revoke(){
+        if(Multi.IsChecked==true)Activity.Note(Decision.MatrixRevoked);
         Multi.IsChecked=false;
         approvedChild=0;
         PublishRoutes();
@@ -70,6 +75,7 @@ partial class Home
             !File.Exists($"session-{id}.pause")?id:0;
     }
     void AllowMatrix(object sender,RoutedEventArgs e){
+        Activity.Note(Multi.IsChecked==true?Decision.MatrixAllowed:Decision.MatrixRevoked);
         approvedChild=Multi.IsChecked==true?AvailableChild():0;
         PublishRoutes();
     }
@@ -104,6 +110,7 @@ partial class Home
     void ConnectGuest(){
         if(guests.TryGetValue(selected,out var current)){
             if(current.Status() is {Paused:true,Working:false}){
+                Activity.Note(Decision.Resume,selected);
                 File.Delete(current.Pause);
                 Pulse(current,false);
             }
@@ -116,6 +123,7 @@ partial class Home
         Directory.CreateDirectory(link.Input(""));
         Directory.CreateDirectory(link.Output(""));
         guests.Add(selected,link);
+        Activity.Note(Decision.Connection,selected);
         contact[selected]=Environment.TickCount64;
         try{
             Revoke();
@@ -138,12 +146,14 @@ partial class Home
     }
     void PauseGuest(){
         if(!guests.TryGetValue(selected,out var link))return;
+        Activity.Note(Decision.Pause,selected);
         File.WriteAllText(link.Pause,"user");
         Revoke();
         Refresh();
     }
     void DropGuest(Backend kind){
         if(!guests.Remove(kind,out var link))return;
+        Activity.Note(Decision.Disconnection,kind);
         Revoke();
         if(kind==selected){enlarged?.Close();StopFeed();frameNumber=0;}
         connected.Remove(link.Id);
@@ -175,6 +185,7 @@ partial class Home
     }
     void CloseGuests(){
         foreach(var kind in guests.Keys.ToArray())DropGuest(kind);
+        Revoke();
     }
     void PumpGuests(){
         int childId=AvailableChild();
@@ -200,7 +211,7 @@ partial class Home
             }
         }
         TargetsList.Text=ready.Count==0?Loc.Text("NoTargets"):Loc.Text("ConnectedList")+" · "+string.Join(" / ",ready);
-        Multi.IsEnabled=ready.Count>=2 && ready.Count==guests.Count+(childId>0?1:0);
+        Multi.IsEnabled=!Activity.Blocked && ready.Count>=2 && ready.Count==guests.Count+(childId>0?1:0);
         if(Multi.IsChecked==true && (!Multi.IsEnabled || childId!=approvedChild))Revoke();
     }
     void GuestRefresh(){

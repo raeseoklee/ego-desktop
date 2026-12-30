@@ -21,6 +21,9 @@ $package="$dir\package"
 $results="$dir\results"
 New-Item -ItemType Directory -Path $package,$results -Force | Out-Null
 Copy-Item $worker $package
+# Preserve standalone, user-supplied batch semantics in the private guest directory only.
+@{Mode='Full';Images='Desktop';KeepDays=0;Recording=$true;MaskPasswords=$false;Apps=@()} |
+    ConvertTo-Json | Set-Content "$package\access.json" -Encoding UTF8
 ConvertTo-Json -InputObject $Steps -Depth 6 | Set-Content "$package\steps.json" -Encoding UTF8
 $run | Set-Content "$package\run.txt" -Encoding Ascii
 if ($Backend -eq 'Sandbox') {

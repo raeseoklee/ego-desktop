@@ -128,7 +128,31 @@ async function stress(){
 
 async function contracts(){
   const json=async(name,args)=>JSON.parse((await tool(name,args)).content[0].text);
-  assert.equal((await json('session_status')).control,'offline');
+  const defaults=await json('session_status');
+  assert.equal(defaults.control,'offline');
+  assert.equal(defaults.access,'Restricted');
+  assert.equal(defaults.images,'Off');
+  assert.equal(defaults.recording,false);
+  await assert.rejects(tool('desktop_run',{steps:[{op:'launch',path:join(bin,'dummy.exe')}]}));
+  const revision=randomUUID(),app=join(bin,'dummy.exe');
+  writeFileSync(join(bin,'environments.json'),JSON.stringify({Selected:1,Guests:[],Matrix:false,Revision:revision}));
+  const request={steps:[{op:'launch',path:app}]};
+  await assert.rejects(tool('desktop_run',request));
+  const pending=JSON.parse(readFileSync(join(bin,'permission-request.json')));
+  assert.equal(pending.Executable,app);
+  const grant=join(bin,'permission-grant.json');
+  writeFileSync(grant,JSON.stringify({...pending,Once:true}));
+  writeFileSync(join(bin,'automation.pause'),'user');
+  assert.equal((await json('session_status')).paused,true);
+  await assert.rejects(tool('desktop_run',request));
+  await assert.rejects(tool('session_start'));
+  assert(existsSync(grant));
+  rmSync(join(bin,'automation.pause'));
+  await assert.rejects(tool('desktop_run',request)); // No connected guest. Grant cannot be reused.
+  assert(!existsSync(grant));
+  rmSync(join(bin,'environments.json'));
+  console.log('PASS restricted defaults, emergency lock and one-time approval');
+  writeFileSync(join(bin,'access.json'),JSON.stringify({Mode:'Full',Images:'Desktop',KeepDays:0,Recording:true,MaskPasswords:false,Apps:[]}));
   const selector={automationId:'search',controlType:'Edit'};
   const steps=[
     {op:'launch',path:join(bin,'dummy.exe'),args:'argument-private'},

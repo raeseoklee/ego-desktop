@@ -42,6 +42,7 @@ partial class Host : Window
     {
         if (child == 0) return;
         if (manual != null) { WindowState = WindowState.Normal; Activate(); return; }
+        Activity.Note(Decision.Pause,Backend.Child);
         File.WriteAllText(pause, "user");
     }
     void ReturnControl()
@@ -50,7 +51,7 @@ partial class Host : Window
         ShowInTaskbar = false;
         if (manual != null) { manual.Dispose(); manual = null; }
 
-        if (pause != null) File.Delete(pause);
+        if (pause != null){File.Delete(pause);Activity.Note(Decision.Resume,Backend.Child);}
         ShowDriver(false);
         Log("Agent control available");
     }

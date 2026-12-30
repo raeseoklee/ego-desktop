@@ -46,7 +46,10 @@
        </DockPanel>
        <ListBox Name="Apps" Height="60" BorderBrush="{x:Static c:Palette.Line}" AutomationProperties.Name="{DynamicResource Loc.Apps}"/>
        <TextBlock Margin="0,10,0,4" TextWrapping="Wrap" Text="{DynamicResource Loc.GuestApps}"/>
-       <TextBox Name="GuestPaths" Height="58" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource Loc.GuestApps}"/>
+       <TextBlock Text="Windows Sandbox" Margin="0,6,0,3"/>
+       <TextBox Name="GuestPaths" Height="58" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Windows Sandbox"/>
+       <TextBlock Text="Hyper-V" Margin="0,6,0,3"/>
+       <TextBox Name="VmPaths" Height="58" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Hyper-V"/>
       </StackPanel>
      </StackPanel>
     </Border>
@@ -61,6 +64,8 @@
       <CheckBox Name="Record" Content="{DynamicResource Loc.AllowRecording}"/>
       <CheckBox Name="Mask" Content="{DynamicResource Loc.Mask}" Checked="Changed" Unchecked="Changed"/>
       <TextBlock Style="{StaticResource hint}" Text="{DynamicResource Loc.MaskHint}"/>
+      <TextBlock Style="{StaticResource hint}" Text="{DynamicResource Loc.MaskZones}"/>
+      <TextBox Name="Zones" Height="55" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource Loc.MaskZones}"/>
      </StackPanel>
     </Border>
     <Border Background="{x:Static c:Palette.Sheet}" CornerRadius="10" Padding="20,12">

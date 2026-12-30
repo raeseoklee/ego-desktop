@@ -116,6 +116,7 @@ partial class Home : Window
         try {
             if(File.Exists("home.show")){File.Delete("home.show");WindowState=WindowState.Normal;Activate();}
             PumpGuests();
+            ShowClients();
             if(WindowState==WindowState.Minimized)return;
             if(selected!=Backend.Child){GuestRefresh();return;}
             enabled=WTSIsChildSessionsEnabled(out bool on) && on;
@@ -218,6 +219,8 @@ partial class Home : Window
     void Access(object sender,RoutedEventArgs e){
         if(new AccessWindow{Owner=this}.ShowDialog()==true){
             ShowPolicy();
+            Revoke();
+            Activity.Note(Decision.AccessChanged);
             Say(Loc.Text("PolicySaved"));
             _=System.Threading.Tasks.Task.Run(ReportStore.Prune);
         }

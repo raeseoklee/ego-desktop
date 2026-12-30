@@ -7,12 +7,13 @@ public sealed record ScenarioInput(int step,string value);
 
 internal sealed record Template(string title,Step[] steps,int[] arguments)
 {
-    public static Template Create(string title,Step[] steps)
+    public static Template Create(string title,Step[] steps,DesktopPolicy? policy=null)
     {
         if(string.IsNullOrWhiteSpace(title) || title.Length>80 || title.Any(char.IsControl))
             throw new ArgumentException("Use a title of 1 to 80 printable characters");
         Step.ValidateBatch(steps,true);
-        DesktopPolicy.Load().CheckAll(steps,Routes.Load().Selected!=Backend.Child);
+        var kind=Routes.Load().Selected;
+        (policy??DesktopPolicy.Load()).Target(kind).CheckAll(steps,kind!=Backend.Child);
         var arguments=steps.Select((s,i)=>(s,i)).Where(p=>p.s.op=="launch" && !string.IsNullOrEmpty(p.s.args))
             .Select(p=>p.i+1).ToArray();
         var stripped=steps.Select(s=>s with {

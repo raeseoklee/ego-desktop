@@ -8,6 +8,7 @@ using Microsoft.Win32;
 partial class AccessWindow : Window
 {
     bool ready;
+    readonly System.Collections.Generic.Dictionary<string,string> pins=new(StringComparer.OrdinalIgnoreCase);
     public AccessWindow()
     {
         InitializeComponent();
@@ -24,7 +25,10 @@ partial class AccessWindow : Window
         Restricted.IsChecked=policy.Mode==AccessMode.Restricted;
         Observe.IsChecked=policy.Mode==AccessMode.Observe;
         foreach(string path in policy.Apps)Apps.Items.Add(path);
-        GuestPaths.Text=string.Join(Environment.NewLine,policy.GuestApps);
+        foreach(var pin in policy.Fingerprints)pins[pin.Key]=pin.Value;
+        GuestPaths.Text=string.Join(Environment.NewLine,policy.SandboxApps??policy.GuestApps);
+        VmPaths.Text=string.Join(Environment.NewLine,policy.HyperVApps??policy.GuestApps);
+        Zones.Text=string.Join(Environment.NewLine,policy.Masks.Select(m=>m.ToString()));
         NoImages.IsChecked=policy.Images==ImageScope.Off;
         WindowOnly.IsChecked=policy.Images==ImageScope.Window;
         Entire.IsChecked=policy.Images==ImageScope.Desktop;
@@ -60,7 +64,10 @@ partial class AccessWindow : Window
         try{
             foreach(string file in picker.FileNames){
                 string path=DesktopPolicy.ApprovedPath(file);
-                if(!Apps.Items.Cast<string>().Contains(path,StringComparer.OrdinalIgnoreCase))Apps.Items.Add(path);
+                if(!Apps.Items.Cast<string>().Contains(path,StringComparer.OrdinalIgnoreCase)){
+                    pins[path]=DesktopPolicy.Fingerprint(path);
+                    Apps.Items.Add(path);
+                }
             }
             Feedback.Text="";
         }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException){
@@ -83,11 +90,16 @@ partial class AccessWindow : Window
         if(!int.TryParse(Days.Text,out int days) || days is <0 or >3650){
             Feedback.Text=Loc.Text("DaysInvalid");return;
         }
+        MaskZone[] masks;
+        try{masks=Zones.Text.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(MaskZone.Parse).ToArray();}
+        catch(InvalidDataException){Feedback.Text=Loc.Text("MaskZones");return;}
         var policy=new DesktopPolicy{
             Mode=Full.IsChecked==true?AccessMode.Full:Observe.IsChecked==true?AccessMode.Observe:AccessMode.Restricted,
             Images=NoImages.IsChecked==true?ImageScope.Off:WindowOnly.IsChecked==true?ImageScope.Window:ImageScope.Desktop,
             Recording=Record.IsChecked==true,MaskPasswords=Mask.IsChecked==true,
-            GuestApps=GuestPaths.Text.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries),
+            Masks=masks,Fingerprints=Apps.Items.Cast<string>().Where(pins.ContainsKey).ToDictionary(p=>p,p=>pins[p]),
+            HyperVApps=VmPaths.Text.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries),
+            SandboxApps=GuestPaths.Text.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries),
             KeepDays=days,Apps=Apps.Items.Cast<string>().ToArray()
         };
         try{

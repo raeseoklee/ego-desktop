@@ -40,6 +40,11 @@ partial class Worker
                 PasswordMask.Apply(g,masks);
             }
             if(Window(true)!=handle)throw new InvalidOperationException("Window changed");
+            foreach(var zone in policy.Masks){
+                var area=Rectangle.Intersect(bounds,new Rectangle(zone.X,zone.Y,zone.Width,zone.Height));
+                area.Offset(-bounds.Left,-bounds.Top);
+                PasswordMask.Apply(g,[area]);
+            }
             return image;
         }catch{image.Dispose();throw;}
     }

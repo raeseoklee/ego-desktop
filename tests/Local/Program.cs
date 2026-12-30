@@ -52,6 +52,13 @@ static class Local
         var guest=restricted with {Apps=[],GuestApps=[approved.path]};
         guest.Check(approved,true);
         guest.ForGuest().Check(approved);
+        var split=guest with {HyperVApps=[]};
+        split.Target(Backend.Sandbox).Check(approved,true);
+        Reject(()=>split.Target(Backend.HyperV).Check(approved,true),"guest isolation");
+        var pinned=guest.ForGuest() with {Fingerprints=new(){[approved.path]=new string('0',64)}};
+        Reject(()=>pinned.Check(approved),"executable changed");
+        Check(MaskZone.Parse("10, 20, 100, 50").Width==100,"custom mask");
+        Reject(()=>MaskZone.Parse("1,2,-3,4"),"invalid region");
         Reject(()=>guest.Check(approved),"guest approval must not allow a local launch");
         Reject(()=>restricted.Check(launch,true),"host approval must not allow a guest launch");
         var id=Guid.NewGuid();
@@ -156,7 +163,7 @@ static class Local
             new("attach",pid:123456789),new("set_value",text:"private-value",selector:field),
             new("assert_element",selector:field,state:"value",text:"private-value"),
             new("press",key:"ControlKey+S"),new("snapshot",state:"private-unused")];
-        var json=JsonSerializer.Serialize(Template.Create("fixture",steps));
+        var json=JsonSerializer.Serialize(Template.Create("fixture",steps,DesktopPolicy.Legacy));
         Check(!json.Contains("private-") && !json.Contains("123456789") && !json.Contains("ControlKey"),"saved fields");
         var template=JsonSerializer.Deserialize<Template>(json)!;
         ScenarioInput[] inputs=[new(5,"Enter"),new(2,"42"),new(3,"new"),new(1,"changed"),new(4,"new")];

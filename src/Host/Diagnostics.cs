@@ -96,15 +96,89 @@ partial class Home
         window.ShowDialog();
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint modifiers,uint key);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);
+    const int StopKey=0x41ab;
+    bool hotkey;
+    long nextClients;
+    void EmergencyClick(object sender,RoutedEventArgs e){
+        if(!Activity.Blocked){PauseAll("Emergency");return;}
+        if(MessageBox.Show(this,Loc.Text("UnblockConfirm"),Title,MessageBoxButton.YesNo,
+            MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        try{
+            File.Delete(Activity.Block);
+            Activity.Note(Decision.Unblock);
+            Say(Loc.Text("ReturnFirst"));
+            Refresh();
+        }catch(Exception){Say(Loc.Text("ConnectionIO"));}
+    }
+    void ReviewApp(object sender,RoutedEventArgs e){
+        var request=AppConsent.Read(AppConsent.Pending);
+        if(request==null || !request.Matches(Routes.Load()))return;
+        var panel=new StackPanel{Margin=new Thickness(22)};
+        var popup=new Window{Owner=this,Title=Loc.Text("ReviewApp"),WindowStartupLocation=WindowStartupLocation.CenterOwner,
+            Width=570,MaxHeight=600,SizeToContent=SizeToContent.Height,Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}};
+        foreach(string value in new[]{Loc.Text("SheetReview"),request.Kind+" · "+request.Executable,Loc.Text("GrantHint")}){
+            panel.Children.Add(new TextBlock{Text=value,TextWrapping=TextWrapping.Wrap,FontSize=15,Margin=new Thickness(0,0,0,16)});
+        }
+        var bar=new WrapPanel();
+        panel.Children.Add(bar);
+        foreach(var key in new[]{"GrantDeny","GrantOnce","GrantSession","GrantAlways"}){
+            var action=new Button{Content=Loc.Text(key),Style=(Style)FindResource("soft"),Margin=new Thickness(0,4,6,0)};
+            action.Click+=delegate{
+                try{
+                    if(request!=AppConsent.Read(AppConsent.Pending) || !request.Matches(Routes.Load()))throw new InvalidOperationException();
+                    File.Delete(AppConsent.Pending);
+                    if(key=="GrantDeny")Activity.Note(Decision.Rejected,selected);
+                    else{
+                        var grant=request.Grant(key=="GrantOnce");
+                        var policy=grant.Apply(DesktopPolicy.Load());
+                        policy.Validate();
+                        if(key=="GrantAlways"){
+                            policy.Save();
+                            Revoke();
+                            Activity.Note(Decision.AccessChanged,selected);
+                        }else{
+                            Exchange.Write(AppConsent.Approval,grant);
+                            Activity.Note(grant.Once?Decision.Once:Decision.Session,selected);
+                        }
+                        Say(Loc.Text("PolicySaved"));
+                    }
+                }catch(Exception){Say(Loc.Text("AppRejected"));}
+                nextClients=0;
+                popup.Close();
+            };
+            bar.Children.Add(action);
+        }
+        popup.ShowDialog();
+    }
+    void ShowClients(){
+        if(Environment.TickCount64>=nextClients){
+            var request=AppConsent.Read(AppConsent.Pending);
+            ReviewButton.Visibility=request!=null && request.Matches(Routes.Load())?Visibility.Visible:Visibility.Collapsed;
+            ClientCount.Text=string.Format(Loc.Text("Clients"),Activity.Clients());
+            nextClients=Environment.TickCount64+3000;
+        }
+        EmergencyButton.Content=Loc.Text(Activity.Blocked?"Unblock":"Halt");
+        EmergencyButton.ToolTip=Loc.Text(hotkey?"Shortcut":"NoShortcut");
+    }
     void ListenForPower(){
         var source=(HwndSource)PresentationSource.FromVisual(this);
+        var handle=source.Handle;
+        hotkey=RegisterHotKey(handle,StopKey,0x4003,0x13);
+        Closed+=delegate{if(hotkey)UnregisterHotKey(handle,StopKey);};
         source.AddHook((IntPtr hwnd,int msg,IntPtr wParam,IntPtr lParam,ref bool handled)=>{
+            if(msg==0x0312 && wParam.ToInt32()==StopKey){handled=true;PauseAll("Emergency");}
             if(msg==0x0218 && wParam.ToInt32() is 4 or 7 or 18)PauseAll("SleepPaused");
             return IntPtr.Zero;
         });
     }
     void PauseAll(string reason){
         try{
+            if(reason=="Emergency"){
+                File.WriteAllText(Activity.Block,"user");
+                Activity.Note(Decision.Emergency);
+            }
             Revoke();
             int id=AvailableChild();
             if(id>0)File.WriteAllText(Resolution.FileAt($"session-{id}.pause"),"user");

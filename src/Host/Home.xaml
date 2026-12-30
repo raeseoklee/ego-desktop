@@ -93,6 +93,11 @@
     <Border DockPanel.Dock="Bottom" Background="{x:Static c:Palette.Soft}" CornerRadius="0,0,10,10" Padding="24,12">
      <TextBlock Name="Note" FontSize="13" TextWrapping="Wrap" LineHeight="20" LineStackingStrategy="BlockLineHeight" AutomationProperties.LiveSetting="Polite"/>
     </Border>
+    <Button DockPanel.Dock="Bottom" Name="ReviewButton" Click="ReviewApp" Margin="24,4" Style="{StaticResource main}" Visibility="Collapsed" Content="{DynamicResource Loc.ReviewApp}"/>
+    <DockPanel DockPanel.Dock="Bottom" Margin="24,6,24,8">
+     <Button Name="EmergencyButton" DockPanel.Dock="Right" Style="{StaticResource soft}" Click="EmergencyClick"/>
+     <TextBlock Name="ClientCount" VerticalAlignment="Center" Foreground="{x:Static c:Palette.Sub}"/>
+    </DockPanel>
     <ScrollViewer Style="{StaticResource scroller}">
      <StackPanel Margin="24,20,24,4">
       <DockPanel>

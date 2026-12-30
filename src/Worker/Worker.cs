@@ -49,6 +49,7 @@ partial class Worker
     static string cancelFile;
     static void CheckControl()
     {
+        Activity.Check();
         lease.Check();
         if(File.Exists(cancelFile))throw new OperationCanceledException("Cancelled");
         if(File.GetLastWriteTimeUtc(DesktopPolicy.FileName)!=policyVersion)
@@ -217,6 +218,13 @@ partial class Worker
                 Step.ValidateBatch(steps,false);
                 policyVersion=File.GetLastWriteTimeUtc(DesktopPolicy.FileName);
                 policy=DesktopPolicy.Load();
+                if(parent>0 && File.Exists(Path.Combine(dir,"grant.json"))){
+                    var grant=Exchange.Read<AppConsent>(Path.Combine(dir,"grant.json"),16384);
+                    if(grant.Kind!=Backend.Child || !grant.Matches(Routes.Load()) ||
+                       steps[0].op!="launch" || steps[0].path!=grant.Executable || Array.FindAll(steps,s=>s.op=="launch").Length!=1)
+                        throw new UnauthorizedAccessException();
+                    policy=grant.Apply(policy);
+                }
                 policy.CheckAll(steps);
                 CheckControl();
                 using var activity=Array.Exists(steps,s=>s.op!="measure")?Lease.MarkWorking(session):null;

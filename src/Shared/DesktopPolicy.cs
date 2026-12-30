@@ -2,6 +2,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Collections.Generic;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -18,7 +20,16 @@ sealed record DesktopPolicy
     public required int KeepDays {get;init;}
     public required string[] Apps {get;init;}
     public string[] GuestApps {get;init;}=[];
-    public DesktopPolicy ForGuest()=>this with {Apps=GuestApps,GuestApps=[]};
+    public string[]? SandboxApps {get;init;}
+    public string[]? HyperVApps {get;init;}
+    public Dictionary<string,string> Fingerprints {get;init;}=new();
+    public MaskZone[] Masks {get;init;}=[];
+    public DesktopPolicy Target(Backend kind)=>kind==Backend.Child?this:this with {
+        Apps=[],Fingerprints=new(),GuestApps=(kind==Backend.Sandbox?SandboxApps:HyperVApps)??GuestApps,
+        SandboxApps=null,HyperVApps=null
+    };
+    public DesktopPolicy ForGuest()=>this with {Apps=GuestApps,GuestApps=[],Fingerprints=new(),SandboxApps=null,HyperVApps=null};
+    public static DesktopPolicy FirstUse=>Locked with {Mode=AccessMode.Restricted};
     public static DesktopPolicy Legacy => new(){Mode=AccessMode.Full,Images=ImageScope.Desktop,
         Recording=true,MaskPasswords=false,KeepDays=0,Apps=[]};
     public static DesktopPolicy Locked => new(){Mode=AccessMode.Observe,Images=ImageScope.Off,
@@ -36,12 +47,15 @@ sealed record DesktopPolicy
             if(policy==null)throw new InvalidDataException("Invalid access settings");
             policy.Validate();
             return policy;
-        }catch(FileNotFoundException){return Legacy;}
+        }catch(FileNotFoundException){return FirstUse;}
     }
     public void Validate()
     {
         if(!Enum.IsDefined(Mode) || !Enum.IsDefined(Images) || KeepDays is <0 or >3650 ||
-            GuestApps==null || GuestApps.Length>128 || GuestApps.Any(p=>string.IsNullOrWhiteSpace(p) ||
+            Masks==null || Masks.Length>32 || Masks.Any(m=>m==null || !m.Valid) ||
+            Fingerprints==null || Fingerprints.Count>128 || Fingerprints.Any(p=>p.Value==null || p.Value.Length!=64 || !p.Value.All(Uri.IsHexDigit)) ||
+            GuestApps==null || GuestApps.Length>128 || SandboxApps?.Length>128 || HyperVApps?.Length>128 ||
+            GuestApps.Concat(SandboxApps??[]).Concat(HyperVApps??[]).Any(p=>string.IsNullOrWhiteSpace(p) ||
                 !Path.IsPathFullyQualified(p) || p.Length<4 || p[1]!=':' || p.IndexOf(':',2)>=0 || !p.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)) ||
             Apps==null || Apps.Length>128 || Apps.Any(p=>string.IsNullOrWhiteSpace(p) || !Path.IsPathFullyQualified(p)) ||
             (Images==ImageScope.Desktop && (Mode!=AccessMode.Full || MaskPasswords)) ||
@@ -75,11 +89,18 @@ sealed record DesktopPolicy
             throw new UnauthorizedAccessException("Choose an application, not a command host");
         return path;
     }
+    public static string Fingerprint(string path){
+        using var input=new FileStream(ApprovedPath(path),FileMode.Open,FileAccess.Read,FileShare.Read);
+        return Convert.ToHexString(SHA256.HashData(input));
+    }
     public void CheckApp(string? file)
     {
         if(Mode==AccessMode.Full)return;
-        if(file==null || !Apps.Contains(ApprovedPath(file),StringComparer.OrdinalIgnoreCase))
+        var approved=file==null?null:Apps.FirstOrDefault(path=>string.Equals(path,Path.GetFullPath(file),StringComparison.OrdinalIgnoreCase));
+        if(approved==null || !string.Equals(approved,ApprovedPath(file!),StringComparison.OrdinalIgnoreCase))
             throw new UnauthorizedAccessException("App not approved in dashboard access settings");
+        if(Fingerprints.TryGetValue(approved,out var expected) && Fingerprint(approved)!=expected)
+            throw new UnauthorizedAccessException("Executable changed. Review and re-add the application in Access settings.");
     }
     // Keep common editing/navigation chords. Reject shell modifiers and numeric aliases.
     static bool EditingChord(string? chord)
@@ -119,5 +140,18 @@ sealed record DesktopPolicy
     public void CheckAll(Step[] steps,bool remote=false)
     {
         foreach(var step in steps)Check(step,remote);
+    }
+}
+
+internal sealed record MaskZone(int X,int Y,int Width,int Height)
+{
+    [JsonIgnore] internal bool Valid=>X is >=0 and <16384 && Y is >=0 and <16384 &&
+        Width is >0 and <=16384 && Height is >0 and <=16384 && X+Width<=16384 && Y+Height<=16384;
+    public override string ToString()=>$"{X}, {Y}, {Width}, {Height}";
+    internal static MaskZone Parse(string line){
+        var fields=line.Split(',');
+        if(fields.Length!=4 || fields.Any(f=>!int.TryParse(f,out _)))throw new InvalidDataException();
+        var z=new MaskZone(int.Parse(fields[0]),int.Parse(fields[1]),int.Parse(fields[2]),int.Parse(fields[3]));
+        return z.Valid?z:throw new InvalidDataException();
     }
 }

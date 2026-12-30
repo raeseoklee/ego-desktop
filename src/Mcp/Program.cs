@@ -15,6 +15,7 @@ if (args is ["--check"])
     catch(Exception e){ Console.Error.WriteLine(e.Message); Environment.ExitCode=1; }
     return;
 }
+using var connection=Activity.Connect();
 ReportStore.Prune();
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.ClearProviders();
@@ -22,7 +23,7 @@ builder.Logging.ClearProviders();
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);
 builder.Services.AddMcpServer().WithStdioServerTransport().WithTools<DesktopTools>();
-await builder.Build().RunAsync();
+try{await builder.Build().RunAsync();}finally{Activity.Note(Decision.ClientExit);}
 
 [McpServerToolType]
 public sealed partial class DesktopTools
@@ -55,16 +56,17 @@ public sealed partial class DesktopTools
         return JsonSerializer.Serialize(new
         {
             access=policy.Mode.ToString(),images=policy.Images.ToString(),recording=policy.Recording,maskPasswords=policy.MaskPasswords,
-            backend="Child",matrix=routes.Matrix,resize=true,parent = Parent,
+            paused=Activity.Blocked,backend="Child",matrix=routes.Matrix,resize=true,parent = Parent,
             child = id,
             resolution=Resolution.Read(id==0?"resolution.txt":"display-"+Resolution.HostId()).ToString(),
-            control = id == 0 ? "offline" : File.Exists(Pause(id)) ? "user" : "agent"
+            control = Activity.Blocked?"user":id == 0 ? "offline" : File.Exists(Pause(id)) ? "user" : "agent"
         });
     }
 
     [McpServerTool(Name = "session_start"), Description("Connect Child or verify the guest already connected by the user. Windows may request authentication.")]
     public static async Task<string> Start(CancellationToken cancellationToken)
     {
+        Activity.Check();
         DesktopPolicy.Load();
         var routes=Routes.Load();
         if(routes.Selected!=Backend.Child){routes.Require(routes.Selected);return Status();}
@@ -83,6 +85,7 @@ public sealed partial class DesktopTools
     [McpServerTool(Name="session_resize"), Description("Change the child desktop's actual pixel dimensions. Requires an idle agent-controlled desktop. Coordinates change. Take a fresh snapshot afterwards.")]
     public static async Task<string> Resize(int width,int height,CancellationToken cancellationToken)
     {
+        Activity.Check();
         if(Routes.Load().Selected!=Backend.Child)throw new InvalidOperationException("Guest size is managed in the guest console");
         if(DesktopPolicy.Load().Mode==AccessMode.Observe)throw new UnauthorizedAccessException("Observe mode blocks resizing");
         if(!Resolution.Try($"{width}x{height}",out var size)) throw new ArgumentException("Unsupported display size");
@@ -118,6 +121,7 @@ public sealed partial class DesktopTools
     {
         int id = Child();
         var routes=Routes.Load();
+        Activity.Note(Decision.Pause,routes.Selected);
         if(routes.Matrix){
             foreach(var guest in routes.Guests)File.WriteAllText(guest.Pause,"user");
             if(id>0 && id==routes.MatrixChild)File.WriteAllText(Pause(id),"user");
@@ -137,16 +141,19 @@ public sealed partial class DesktopTools
     {
         Step.ValidateBatch(steps,true);
         var routes=Routes.Load();
-        DesktopPolicy.Load().CheckAll(steps,routes.Selected!=Backend.Child);
+        var currentPolicy=DesktopPolicy.Load();
+        var consent=AppConsent.Review(routes,currentPolicy,steps);
+        (consent?.Apply(currentPolicy)??currentPolicy).Target(routes.Selected).CheckAll(steps,routes.Selected!=Backend.Child);
         if (!await Gate.WaitAsync(0, cancellationToken)) throw new InvalidOperationException("Busy");
-        try { return await Execute(routes,routes.Selected,steps,cancellationToken,false); }
+        try { return await Execute(routes,routes.Selected,steps,cancellationToken,false,consent:consent); }
         finally { Gate.Release(); }
     }
 
-    private static async Task<CallToolResult> RunWorker(Step[] steps, CancellationToken token,Func<bool> allowed,Guid runId)
+    private static async Task<CallToolResult> RunWorker(Step[] steps, CancellationToken token,Func<bool> allowed,Guid runId,AppConsent? consent)
     {
         var policyVersion=File.GetLastWriteTimeUtc(DesktopPolicy.FileName);
-        DesktopPolicy.Load().CheckAll(steps);
+        var policy=DesktopPolicy.Load();
+        (consent?.Apply(policy)??policy).CheckAll(steps);
         int id = Child();
         if (id == 0 || File.Exists(Pause(id))) throw new InvalidOperationException("Session offline or under user control");
         string run = runId.ToString(), name = "EgoWorker-" + run;
@@ -167,6 +174,7 @@ public sealed partial class DesktopTools
         try
         {
             Directory.CreateDirectory(dir);
+            if(consent!=null)Exchange.Write(Path.Combine(dir,"grant.json"),consent);
             await File.WriteAllTextAsync(input, JsonSerializer.Serialize(steps), token);
             if (!allowed() || id != Child() || File.Exists(Pause(id))) throw new InvalidOperationException("Session changed");
             dynamic instance = task.RunEx(null, 4, id, null);
@@ -195,7 +203,7 @@ public sealed partial class DesktopTools
         }
         finally
         {
-            try { File.Delete(input); }
+            try { File.Delete(input);File.Delete(Path.Combine(dir,"grant.json")); }
             finally { folder.DeleteTask(name, 0); }
         }
     }
