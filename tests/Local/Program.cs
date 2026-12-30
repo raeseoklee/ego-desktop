@@ -248,6 +248,12 @@ static class Local
         Check(primary.IsEnabled,"confirmed user control");
         type.GetMethod("ConnectGuest",flags)!.Invoke(home,null);
         Check(!link.Paused,"dashboard can resume");
+        type.GetMethod("PauseGuest",flags)!.Invoke(home,null);
+        Check(link.Paused && !Routes.Load().Matrix,"pause revokes comparison and pauses guest");
+        File.WriteAllText(Path.Combine(link.Folder,"failed"),"VMLogin");
+        type.GetMethod("Refresh",flags)!.Invoke(home,null);
+        Check(!links.Contains(kind) && Exchange.Read<GuestControl>(link.Input("control.json"),4096).Stop,
+            "failed guest disconnects even with a fresh status");
     }
 
     static void Layout(string dll,string folder)

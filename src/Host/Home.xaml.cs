@@ -30,7 +30,7 @@ partial class Home : Window
         Ui.WatchWorkArea(this);
         _=System.Threading.Tasks.Task.Run(ReportStore.Prune);
         ApplyLanguage();
-        SourceInitialized+=delegate {Ui.Caption(this,Palette.Ground,Palette.Ink);};
+        SourceInitialized+=delegate {ListenForPower();Ui.Caption(this,Palette.Ground,Palette.Ink);};
         var checks=new System.Threading.CancellationTokenSource();
         Loaded+=delegate{_=Updates.Monitor(ShowUpdate,checks.Token);};
         Closed+=delegate{checks.Cancel();};
@@ -142,7 +142,7 @@ partial class Home : Window
             }
             SyncFeed();
             Present();
-        } catch(IOException) {StopFeed();}
+        } catch(Exception ex) when(ex is IOException or UnauthorizedAccessException) {StopFeed();Say(Loc.Text("ConnectionIO"));}
     }
     async void Connect(object sender,RoutedEventArgs e)
     {

@@ -3,6 +3,7 @@ param([Parameter(Mandatory)][guid]$Channel,[Parameter(Mandatory)][guid]$VMId)
 $ErrorActionPreference='Stop'
 $base=Join-Path $PSScriptRoot ('guests\'+$Channel.ToString('N'))
 $remote=$null
+$reason='VMAccess'
 function Write-AtomicBytes([string]$Path,[byte[]]$Data) {
     $tmp=$Path+'.'+[guid]::NewGuid()
     [IO.File]::WriteAllBytes($tmp,$Data)
@@ -22,10 +23,12 @@ function Get-Control {
 try {
     $vm=Hyper-V\Get-VM -Id $VMId
     if($vm.State -ne 'Running' -or !(Get-Control)){throw 'VM unavailable'}
+    $reason='VMLogin'
     $credential=Get-Credential -Message ("Sign in to the test desktop on {0} ({1})" -f $vm.Name,$VMId)
     if(!$credential -or !(Get-Control)){throw 'Sign-in cancelled'}
     $remote=New-PSSession -VMId $VMId -Credential $credential
     $credential=$null
+    $reason='VMDesktop'
     $dir=Invoke-Command -Session $remote -ArgumentList $Channel.ToString('N') -ScriptBlock {
         param($key)
         $ErrorActionPreference='Stop'
@@ -59,6 +62,7 @@ try {
         try{$null=$task.RunEx($null,4,$sessions[0],$null)}
         finally{$root.DeleteTask("EgoGuest-$id",0)}
     }
+    $reason='VMBridge'
     $frame=0L
     $lastRun=''
     $delivered=''
@@ -126,7 +130,7 @@ try {
         Start-Sleep -Milliseconds 250
     }
 }catch{
-    [IO.File]::WriteAllText("$base\failed",'Connection failed')
+    [IO.File]::WriteAllText("$base\failed",$reason)
     exit 1
 }finally{
     if($remote){

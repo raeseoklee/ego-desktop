@@ -15,6 +15,8 @@ partial class Home
     sealed record Machine(Guid Id,string Name);
     readonly Dictionary<Backend,GuestLink> guests=new();
     readonly Dictionary<Backend,long> contact=new();
+    readonly HashSet<Guid> connected=new();
+    Process bridge;
     Backend selected;
     int approvedChild;
     Window enlarged;
@@ -75,29 +77,17 @@ partial class Home
         if(guests.ContainsKey(Backend.HyperV) || !VmRow.IsEnabled)return;
         VmRow.IsEnabled=false;
         try{
-            var start=new ProcessStartInfo(PowerShell){
-                UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8
-            };
-            foreach(string arg in new[]{"-NoProfile","-NonInteractive","-Command",
-                @"$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); ConvertTo-Json -Compress -InputObject @(Hyper-V\Get-VM | Where-Object State -eq Running | Select-Object Id,Name)"})
-                start.ArgumentList.Add(arg);
-            using var proc=Process.Start(start);
-            string json=await proc.StandardOutput.ReadToEndAsync();
-            await proc.WaitForExitAsync();
-            Machines.ItemsSource=JsonSerializer.Deserialize<Machine[]>(json);
-            if(Machines.Items.Count==0)throw new InvalidOperationException();
-            Machines.SelectedIndex=0;
-        }catch(Exception){
-            Machines.ItemsSource=null;
-            if(selected==Backend.HyperV)Say(Loc.Text("VMError"));
+            var (items,result)=await QueryMachines();
+            Machines.ItemsSource=items;
+            if(items.Length==1)Machines.SelectedIndex=0;
+            if(selected==Backend.HyperV && items.Length==0)Say(Loc.Text(result));
         }finally{VmRow.IsEnabled=!guests.ContainsKey(Backend.HyperV);}
     }
 
     static void StartSandbox(GuestLink link){
-        using var self=Process.GetCurrentProcess();
-        foreach(var process in Process.GetProcessesByName("WindowsSandbox")){
-            using(process)if(process.SessionId==self.SessionId)throw new InvalidOperationException(Loc.Text("AlreadyOpen"));
-        }
+        if(!File.Exists(Path.Combine(Environment.SystemDirectory,"WindowsSandbox.exe")))
+            throw new InvalidOperationException(Loc.Text("NeedSandbox"));
+        if(ExistingSandbox())throw new InvalidOperationException(Loc.Text("AlreadyOpen"));
         File.Copy(Resolution.FileAt("GuestWorker.exe"),link.Input("GuestWorker.exe"));
         XElement Map(string name,string destination,bool readOnly)=>new("MappedFolder",
             new XElement("HostFolder",Path.Combine(link.Folder,name)),new XElement("SandboxFolder",destination),
@@ -119,6 +109,7 @@ partial class Home
             }
             return;
         }
+        if(!Installed("GuestWorker.exe")){Say(Loc.Text("MissingFiles"));return;}
         var vm=selected==Backend.HyperV?Machines.SelectedItem as Machine:null;
         if(selected==Backend.HyperV && vm==null){Say(Loc.Text("VMError"));return;}
         var link=new GuestLink(selected,Guid.NewGuid(),vm?.Id??Guid.Empty,vm?.Name??"Windows Sandbox");
@@ -132,7 +123,7 @@ partial class Home
             if(selected==Backend.Sandbox)StartSandbox(link);
             else{
                 VmRow.IsEnabled=false;
-                using var proc=Process.Start(new ProcessStartInfo(PowerShell){
+                bridge=Process.Start(new ProcessStartInfo(PowerShell){
                     UseShellExecute=false,CreateNoWindow=true,
                     ArgumentList={"-NoProfile","-STA","-File",Resolution.FileAt("GuestBridge.ps1"),link.Id.ToString(),link.Machine.ToString()}
                 });
@@ -155,8 +146,15 @@ partial class Home
         if(!guests.Remove(kind,out var link))return;
         Revoke();
         if(kind==selected){enlarged?.Close();StopFeed();frameNumber=0;}
-        if(kind==Backend.HyperV)VmRow.IsEnabled=true;
-        Pulse(link,true);
+        connected.Remove(link.Id);
+        contact.Remove(kind);
+        if(kind==Backend.HyperV){
+            VmRow.IsEnabled=true;
+            var owned=bridge;
+            bridge=null;
+            if(owned!=null)_=EndBridge(owned);
+        }
+        try{Pulse(link,true);}catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){Say(Loc.Text("ConnectionIO"));}
         // Remove only staged files owned by this connection. Never traverse a guest output tree.
         try{
             File.Delete(link.Input("GuestWorker.exe"));
@@ -164,6 +162,16 @@ partial class Home
             File.Delete(link.Output("frame.jpg"));
             File.Delete(link.Output("status.json"));
         }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){}
+    }
+    static async System.Threading.Tasks.Task EndBridge(Process owned){
+        using(owned){
+            try{
+                await owned.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+            }catch(TimeoutException){
+                try{if(!owned.HasExited)owned.Kill();}
+                catch(Exception ex) when(ex is InvalidOperationException or System.ComponentModel.Win32Exception){}
+            }
+        }
     }
     void CloseGuests(){
         foreach(var kind in guests.Keys.ToArray())DropGuest(kind);
@@ -173,14 +181,22 @@ partial class Home
         var ready=new List<string>();
         if(childId>0)ready.Add("Child"+(Lease.IsWorking(childId)?" · "+Loc.Text("WorkingTitle"):""));
         foreach(var link in guests.Values.ToArray()){
-            Pulse(link,false);
+            var failure=Path.Combine(link.Folder,"failed");
             var state=link.Status();
+            if(File.Exists(failure) || link.Kind==Backend.HyperV && bridge?.HasExited==true ||
+                state==null && Environment.TickCount64-contact[link.Kind]>(connected.Contains(link.Id)?1800:120000)){
+                string problem=connected.Contains(link.Id)?"GuestLost":link.Kind==Backend.HyperV?"VMBridge":"GuestError";
+                if(File.Exists(failure))problem=File.ReadAllText(failure) switch{
+                    "VMLogin"=>"VMLogin","VMAccess"=>"VMAccess","VMDesktop"=>"VMDesktop",_=>problem};
+                DropGuest(link.Kind);
+                Say(Loc.Text(problem));
+                continue;
+            }
+            Pulse(link,false);
             if(state!=null){
+                connected.Add(link.Id);
                 contact[link.Kind]=Environment.TickCount64;
                 if(!state.Paused && !link.Paused)ready.Add(link.Label+(state.Working?" · "+Loc.Text("WorkingTitle"):""));
-            }else if(File.Exists(Path.Combine(link.Folder,"failed")) || Environment.TickCount64-contact[link.Kind]>120000){
-                DropGuest(link.Kind);
-                Say(Loc.Text("GuestError"));
             }
         }
         TargetsList.Text=ready.Count==0?Loc.Text("NoTargets"):Loc.Text("ConnectedList")+" · "+string.Join(" / ",ready);
@@ -216,6 +232,7 @@ partial class Home
             System.Windows.Automation.AutomationProperties.SetName(Hint,Hint.Text);
         }
         if(waiting)FrameSize.Text="—";
+        if(selected==Backend.HyperV && link==null)Primary.IsEnabled=Machines.SelectedItem!=null;
         if(manual){
             bool paused=state.Paused && !working && link.Paused;
             Headline.Text=Loc.Text(paused?"ManualTitle":"Pausing");
