@@ -42,6 +42,8 @@ partial class Home : Window
         Sizes.Text=Resolution.Read("resolution.txt").ToString();
         Say(Loc.Text("Trust"));
         InitTargets();
+        Intro.Visibility=File.Exists(SetupDone)?Visibility.Collapsed:Visibility.Visible;
+        if(Recovery.Interrupted())Say(Loc.Text("FailedUpdate"));
         timer.Tick+=delegate {Refresh();};
         Refresh(); timer.Start();
         IsVisibleChanged+=delegate {SyncFeed();};
@@ -217,7 +219,7 @@ partial class Home : Window
         }
     }
     void Access(object sender,RoutedEventArgs e){
-        if(new AccessWindow{Owner=this}.ShowDialog()==true){
+        if(new AccessWindow{Owner=sender as Window??this}.ShowDialog()==true){
             ShowPolicy();
             Revoke();
             Activity.Note(Decision.AccessChanged);

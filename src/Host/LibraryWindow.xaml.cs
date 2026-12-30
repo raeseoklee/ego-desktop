@@ -50,6 +50,7 @@ partial class LibraryWindow : Window
             Cases.SelectedItem=current;
             Editor.Text=current?.Json??"";
             original=Editor.Text;
+            StepsView();
         }catch(Exception){Status("InvalidFile");}
         finally{selecting=false;}
     }
@@ -60,12 +61,13 @@ partial class LibraryWindow : Window
             current=Cases.SelectedItem as Scenario;
             Editor.Text=current?.Json??"";
             original=Editor.Text;
+            StepsView();
         }else Cases.SelectedItem=current;
         selecting=false;
     }
     void Draft(string text){
         selecting=true;Cases.SelectedItem=null;current=null;selecting=false;
-        original="";Editor.Text=text;Editor.Focus();
+        original="";Editor.Text=text;StepsView();TitleInput.Focus();TitleInput.SelectAll();
     }
     void New(object sender,RoutedEventArgs e){
         if(CanDiscard())Draft(new Template(Loc.Text("NewCase"),[new("attach"),new("snapshot")],[]).Export());

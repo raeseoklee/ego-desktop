@@ -40,6 +40,7 @@ internal sealed record Template(string title,Step[] steps,int[] arguments)
     };
 
     internal static readonly JsonSerializerOptions Format=new(){
+        Encoder=System.Text.Encodings.Web.JavaScriptEncoder.Create(System.Text.Unicode.UnicodeRanges.All),
         WriteIndented=true,DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingDefault,
         UnmappedMemberHandling=JsonUnmappedMemberHandling.Disallow
     };

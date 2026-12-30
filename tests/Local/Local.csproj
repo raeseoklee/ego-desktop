@@ -10,6 +10,7 @@
     <Compile Include="../../src/Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
     <Compile Include="../../Resolution.cs" Link="Resolution.cs" />
     <Compile Include="../../src/Mcp/Template.cs" Link="Template.cs" />
+    <Compile Include="../../src/Host/ClientSetup.cs" Link="ClientSetup.cs" />
     <Compile Include="../../src/Host/Updates.cs" Link="Updates.cs" />
     <Compile Include="../../src/Worker/PasswordMask.cs" Link="PasswordMask.cs" />
     <Compile Include="../../src/Worker/DragGesture.cs" Link="DragGesture.cs" />

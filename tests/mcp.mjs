@@ -143,7 +143,7 @@ async function contracts(){
   const pending=JSON.parse(readFileSync(join(bin,'permission-request.json')));
   assert.equal(pending.Executable,app);
   const grant=join(bin,'permission-grant.json');
-  writeFileSync(grant,JSON.stringify({...pending,Once:true}));
+  writeFileSync(grant,JSON.stringify({...pending,Owner:process.pid,Once:true,Expires:pending.Expires+10000000}));
   writeFileSync(join(bin,'automation.pause'),'user');
   assert.equal((await json('session_status')).paused,true);
   await assert.rejects(tool('desktop_run',request));

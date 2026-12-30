@@ -91,6 +91,7 @@ partial class UpdateWindow : Window
             if(!Convert.ToHexString(digest).Equals(offer.Hash,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException();
             lifetime.Token.ThrowIfCancellationRequested();
             if(Updates.Busy()){Status("NewVersion","UpdateBusy");return;}
+            Recovery.Prepare(offer.Version);
             using var setup=Process.Start(new ProcessStartInfo(file){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(file)});
             launched=setup!=null;
             if(!launched)throw new IOException();

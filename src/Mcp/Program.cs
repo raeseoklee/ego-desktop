@@ -15,7 +15,10 @@ if(args is ["--replay"]){
         Console.InputEncoding=Console.OutputEncoding=new System.Text.UTF8Encoding(false);
         var request=JsonSerializer.Deserialize<DashboardReplay>(await Console.In.ReadLineAsync(stop.Token)??"")??throw new InvalidDataException();
         // Closing the review window signals cancellation on stdin.
-        _=Task.Run(()=>{Console.In.ReadLine();stop.Cancel();});
+        _=Task.Run(()=>{
+            try{Console.In.ReadLine();stop.Cancel();}
+            catch(ObjectDisposedException){}
+        });
         var result=await DesktopTools.ReplayTargets(request.Id,request.Targets,request,stop.Token);
         Console.WriteLine(result);
     }catch(Exception){Environment.ExitCode=1;}

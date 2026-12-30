@@ -220,7 +220,7 @@ partial class Worker
                 policy=DesktopPolicy.Load();
                 if(parent>0 && File.Exists(Path.Combine(dir,"grant.json"))){
                     var grant=Exchange.Read<AppConsent>(Path.Combine(dir,"grant.json"),16384);
-                    if(grant.Kind!=Backend.Child || !grant.Matches(Routes.Load()) ||
+                    if(!grant.IsLive() || grant.Kind!=Backend.Child || !grant.Matches(Routes.Load()) ||
                        steps[0].op!="launch" || steps[0].path!=grant.Executable || Array.FindAll(steps,s=>s.op=="launch").Length!=1)
                         throw new UnauthorizedAccessException();
                     policy=grant.Apply(policy);

@@ -142,6 +142,7 @@ partial class Host : Window
         using var guard=new System.Threading.Mutex(true,@"Local\EgoDesktop-"+(service?"Host":"Home"),out bool first);
         if(!first) {if(!service)File.WriteAllText("home.show","");return;}
         var app=new Application();
+        Palette.ApplyTheme(app);
         if(service) {
             File.WriteAllText("host.pid",Environment.ProcessId.ToString());
             File.Delete("resize.pending");

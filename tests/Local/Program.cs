@@ -203,6 +203,37 @@ static class Local
         Check(File.Exists(Path.Combine(pending,"report.html")),"active report");
     }
 
+    static void SetupChecks(string folder)
+    {
+        var exe=Environment.ProcessPath!;
+        var path=Path.Combine(folder,"sample-client.json");
+        var client=new ClientSetup("example",path,"mcpServers");
+        var original="""{"mcpServers":{"other":{"command":"example"}},"theme":"user"}""";
+        var added=client.Merge(original,exe);
+        using var doc=JsonDocument.Parse(added);
+        var servers=doc.RootElement.GetProperty("mcpServers");
+        Check(servers.GetProperty("ego-desktop").GetProperty("command").GetString()==exe,"MCP registration path");
+        Check(servers.GetProperty("other").GetProperty("command").GetString()=="example","keep existing server");
+        Check(doc.RootElement.GetProperty("theme").GetString()=="user","preserve preferences");
+        Reject(()=>client.Merge(added,exe),"no duplicate MCP entry");
+        Reject(()=>client.Merge("{//comment\n}",exe),"preserve unsupported JSON");
+        Reject(()=>client.Merge("{\"a\":true,\"a\":false}",exe),"duplicate JSON keys");
+        var code=client with {Group="servers"};
+        Check(code.Merge("{}",exe).Contains("stdio"),"stdio registration");
+        var toml=client with {Group="toml"};
+        var config=toml.Merge("model = 'other'",exe);
+        Check(config.Contains("[mcp_servers.ego-desktop]") && config.Contains("model = 'other'"),"append TOML");
+        Reject(()=>toml.Merge(config,exe),"no duplicate TOML entry");
+        File.WriteAllText(path,original);
+        client.Register(exe);
+        Check(File.ReadAllText(Directory.GetFiles(folder,"sample-client.json.ego-*.bak").Single())==original,"exact client backup");
+        Reject(()=>client.Register(exe),"refuse duplicate registration");
+        var prefs=new Preferences(1,DesktopPolicy.FirstUse,"1920x1080",true,false);
+        JsonSerializer.Deserialize<Preferences>(JsonSerializer.Serialize(prefs))!.Validate();
+        Reject(()=>(prefs with {Size="1x2"}).Validate(),"invalid restored size");
+        Reject(()=>(prefs with {Format=0}).Validate(),"invalid snapshot version");
+    }
+
     static void UpdateChecks()
     {
         byte[] bytes=[1,2,3,4];
@@ -267,16 +298,30 @@ static class Local
             "failed guest disconnects even with a fresh status");
     }
 
+    static void Render(Window window,string file,int width,int height){
+        var panel=(FrameworkElement)window.Content;
+        panel.Measure(new Size(width,height));panel.Arrange(new Rect(0,0,width,height));panel.UpdateLayout();
+        var image=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
+        image.Render(panel);
+        var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(image));
+        using var output=File.Create(file);
+        png.Save(output);
+        Check(output.Length>2000,"render "+Path.GetFileName(file));
+    }
+
     static void Layout(string dll,string folder)
     {
         var app=new Application();
         var a=Assembly.LoadFrom(Path.GetFullPath(dll));
+        AppContext.SetSwitch("EgoDesktop.DarkMode",Environment.GetEnvironmentVariable("EGO_TEST_DARK")=="1");
+        a.GetType("Palette")!.GetMethod("ApplyTheme",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,[app]);
         foreach(string lang in new[]{"en","ko"}){
             var loc=a.GetType("Loc")!;
             loc.GetProperty("IsKorean")!.SetValue(null,lang=="ko");
             var home=(Window)Activator.CreateInstance(a.GetType("Home")!,true)!;
             var target=(ComboBox)home.FindName("Target");
             Check(target.Items.Count==3 && target.SelectedIndex==0,"default environment");
+            Render(home,Path.Combine(folder,"home-"+lang+".png"),1000,615);
             target.SelectedIndex=1;
             Check(((Grid)home.FindName("SizeRow")).Visibility==Visibility.Collapsed &&
                 ((TextBlock)home.FindName("NativeSize")).Text.Length>0,"native guest size");
@@ -289,6 +334,7 @@ static class Local
             library.GetType().GetMethod("New",BindingFlags.NonPublic|BindingFlags.Instance)!.Invoke(library,[null,null]);
             var editor=(TextBox)library.FindName("Editor");
             Check(Template.Parse(editor.Text).steps.Length==2,"editable starter scenario");
+            Render(library,Path.Combine(folder,"library-"+lang+".png"),1000,620);
             editor.Clear();
             var left=BitmapSource.Create(2,1,96,96,PixelFormats.Bgra32,null,new byte[8],8);
             var right=BitmapSource.Create(2,1,96,96,PixelFormats.Bgra32,null,new byte[]{0,0,0,0,4,2,1,0},8);
@@ -352,6 +398,7 @@ static class Local
         Replay();
         Mask();
         UpdateChecks();
+        SetupChecks(folder);
         Cleanup(folder);
         if(args.Length==1)Layout(args[0],folder);
         Console.WriteLine($"PASS {passed} checks. Test files: {folder}");

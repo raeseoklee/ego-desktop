@@ -9,16 +9,27 @@
    <Style TargetType="Button" BasedOn="{StaticResource soft}">
     <Setter Property="Margin" Value="0,0,7,5"/><Setter Property="Padding" Value="12,0"/>
    </Style>
-   <Style TargetType="TabItem"><Setter Property="Padding" Value="18,9"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+   <Style TargetType="TabItem">
+    <Setter Property="Padding" Value="18,9"/>
+    <Setter Property="Foreground" Value="{x:Static c:Palette.Sub}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
+     <Border x:Name="Indicator" BorderThickness="0,0,0,3" BorderBrush="Transparent" Background="{x:Static c:Palette.Ground}" Padding="{TemplateBinding Padding}">
+      <ContentPresenter ContentSource="Header" TextElement.FontWeight="SemiBold"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsSelected" Value="True"><Setter TargetName="Indicator" Property="BorderBrush" Value="{x:Static c:Palette.Agent}"/><Setter Property="Foreground" Value="{x:Static c:Palette.AgentDark}"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+   </Style>
   </ResourceDictionary>
  </Window.Resources>
- <DockPanel Margin="22">
+ <Border Padding="22" Background="{x:Static c:Palette.Ground}"><DockPanel>
   <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Loc.Library}" FontSize="24" FontWeight="Bold" Margin="0,0,0,14"/>
   <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
    <Button Name="CancelRun" DockPanel.Dock="Right" Click="Cancel" Content="{DynamicResource Loc.Cancel}" Visibility="Collapsed"/>
    <TextBlock Name="Feedback" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
   </DockPanel>
-  <TabControl Name="Pages" BorderBrush="{x:Static c:Palette.Line}">
+  <TabControl Name="Pages" Background="{x:Static c:Palette.Sheet}" Foreground="{x:Static c:Palette.Ink}" BorderBrush="{x:Static c:Palette.Line}">
    <TabItem Header="{DynamicResource Loc.Cases}">
     <Grid Margin="14">
      <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -27,17 +38,35 @@
        <Button Click="New" Content="{DynamicResource Loc.NewCase}"/>
        <Button Click="Import" Content="{DynamicResource Loc.ImportCase}"/>
       </WrapPanel>
-      <ListBox Name="Cases" DisplayMemberPath="Label" SelectionChanged="SelectCase" AutomationProperties.Name="{DynamicResource Loc.Cases}"/>
+      <ListBox Background="{x:Static c:Palette.Soft}" Foreground="{x:Static c:Palette.Ink}" Padding="8" BorderThickness="0" Name="Cases" DisplayMemberPath="Label" SelectionChanged="SelectCase" AutomationProperties.Name="{DynamicResource Loc.Cases}"/>
      </DockPanel>
      <DockPanel Grid.Column="1">
-      <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Loc.EditHint}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+       <CheckBox DockPanel.Dock="Right" Name="Raw" Content="JSON" Click="SwitchEditor" VerticalAlignment="Center" Margin="15,0,0,0"/>
+       <TextBlock Name="Instructions" Text="{DynamicResource Loc.StepsHint}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      </DockPanel>
       <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
        <Button Click="Save" Content="{DynamicResource Loc.SaveCase}"/>
        <Button Click="Export" Content="{DynamicResource Loc.ExportCase}"/>
        <Button Click="Review" Content="{DynamicResource Loc.RunCase}" Style="{StaticResource main}"/>
       </WrapPanel>
-      <TextBox Name="Editor" FontFamily="Cascadia Mono, Consolas" Padding="12" AcceptsReturn="True" AcceptsTab="False"
+      <Grid>
+      <DockPanel Name="StepPanel">
+       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+        <Label Target="{Binding ElementName=TitleInput}" Content="{DynamicResource Loc.CaseTitle}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <TextBox Name="TitleInput" Padding="8,6" TextChanged="Rename"/>
+       </DockPanel>
+       <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+        <Button Click="AddStep" Content="{DynamicResource Loc.AddStep}"/>
+        <Button Click="Up" Content="↑" AutomationProperties.Name="{DynamicResource Loc.MoveUp}"/>
+        <Button Click="Down" Content="↓" AutomationProperties.Name="{DynamicResource Loc.MoveDown}"/>
+        <Button Click="RemoveStep" Content="{DynamicResource Loc.RemoveApp}"/>
+       </WrapPanel>
+       <ListBox Name="StepList" AutomationProperties.Name="{DynamicResource Loc.StepsHint}" BorderThickness="0" Padding="6" Background="{x:Static c:Palette.Soft}" Foreground="{x:Static c:Palette.Ink}" FontSize="15"/>
+      </DockPanel>
+      <TextBox Name="Editor" Visibility="Collapsed" FontFamily="Cascadia Mono, Consolas" Padding="12" AcceptsReturn="True" AcceptsTab="False"
        VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="{DynamicResource Loc.EditHint}"/>
+      </Grid>
      </DockPanel>
     </Grid>
    </TabItem>
@@ -59,5 +88,5 @@
     </DockPanel>
    </TabItem>
   </TabControl>
- </DockPanel>
+ </DockPanel></Border>
 </Window>

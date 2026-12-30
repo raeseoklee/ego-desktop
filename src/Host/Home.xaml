@@ -14,7 +14,7 @@
    </Style>
   </ResourceDictionary>
  </Window.Resources>
- <Grid>
+ <Grid Background="{x:Static c:Palette.Ground}">
   <Grid.ColumnDefinitions><ColumnDefinition Width="61*"/><ColumnDefinition Width="39*" MinWidth="352" MaxWidth="400"/></Grid.ColumnDefinitions>
 
   <Grid Margin="28,18,28,26">
@@ -40,8 +40,8 @@
        <ContentPresenter/>
       </Border>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="Background" Value="#E1EBFF"/></Trigger>
-       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Card" Property="Background" Value="#D5E1FB"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="Background" Value="{x:Static c:Palette.SoftHover}"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Card" Property="Background" Value="{x:Static c:Palette.SoftPress}"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Button.Template>
@@ -105,6 +105,7 @@
                Height="28" Padding="8,0" ToolTip="{DynamicResource Loc.Language}" AutomationProperties.Name="{DynamicResource Loc.Language}"/>
        <TextBlock Text="{DynamicResource Loc.Environment}" Style="{StaticResource heading}" VerticalAlignment="Center"/>
       </DockPanel>
+      <Button Name="Intro" Click="QuickSetup" Content="{DynamicResource Loc.IntroButton}" Style="{StaticResource soft}" Margin="0,8,0,0"/>
       <ComboBox Name="Target" Height="36" Padding="9,5" Margin="0,8,0,4" AutomationProperties.Name="{DynamicResource Loc.Environment}"/>
       <DockPanel Name="VmRow" Margin="0,5,0,4">
        <Button DockPanel.Dock="Right" Style="{StaticResource soft}" Click="ListMachines" Content="{DynamicResource Loc.Reload}" Margin="6,0,0,0"/>
@@ -130,6 +131,7 @@
        <Button Grid.Column="4" Click="CopyPath" Style="{StaticResource soft}" Padding="3,0" Content="{DynamicResource Loc.CopyPath}" ToolTip="EgoDesktop.Mcp.exe"/>
       </Grid>
       <Button Name="CheckButton" Click="Check" Style="{StaticResource row}" Content="{DynamicResource Loc.Test}" Tag="{DynamicResource Loc.TestHint}"/>
+      <Button Click="QuickSetup" Style="{StaticResource row}" Content="{DynamicResource Loc.SetupCenter}" Tag="{DynamicResource Loc.SetupTip}"/>
       <Button Click="Diagnose" Style="{StaticResource row}" Content="{DynamicResource Loc.Diagnostics}" Tag="{DynamicResource Loc.DiagnoseHint}"/>
       <Button Name="Permissions" Click="Access" Style="{StaticResource row}" Content="{DynamicResource Loc.Access}"/>
       <Button Click="Library" Style="{StaticResource row}" Content="{DynamicResource Loc.Library}" Tag="{DynamicResource Loc.LibraryHint}"/>

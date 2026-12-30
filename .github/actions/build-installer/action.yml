@@ -19,6 +19,9 @@ runs:
         dotnet build src/Host -c Release
         if ($LASTEXITCODE) { throw 'Host build failed' }
         dotnet run --project tests/Local -c Release --no-launch-profile -- src/Host/bin/Release/net10.0-windows/EgoDesktop.dll
+        if ($LASTEXITCODE) { throw 'Light theme tests failed' }
+        $env:EGO_TEST_DARK='1'
+        dotnet run --project tests/Local -c Release --no-build --no-launch-profile -- src/Host/bin/Release/net10.0-windows/EgoDesktop.dll
     - name: Build Windows x64 setup
       shell: pwsh
       run: |

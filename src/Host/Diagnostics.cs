@@ -68,7 +68,7 @@ partial class Home
             FontSize=15,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         System.Windows.Automation.AutomationProperties.SetName(report,Loc.Text("Diagnostics"));
         var panel=new DockPanel{Margin=new Thickness(20)};
-        var window=new Window{Owner=this,Title=Loc.Text("Diagnostics"),Width=600,Height=650,MinWidth=420,MinHeight=380,
+        var window=new Window{Owner=sender as Window??this,Title=Loc.Text("Diagnostics"),Width=600,Height=650,MinWidth=420,MinHeight=380,
             Content=panel,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Palette.Ground};
         Ui.WatchWorkArea(window);
         var bar=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,14,0,0)};

@@ -4,12 +4,19 @@ using System.IO;
 using System.Linq;
 
 // Single-target launch approvals. No request is kept waiting for a human.
-internal sealed record AppConsent(Guid Revision,Backend Kind,string Executable,long Expires,string? Hash=null,bool Once=false)
+internal sealed record AppConsent(Guid Revision,Backend Kind,string Executable,long Expires,string? Hash=null,bool Once=false,int Owner=0)
 {
     internal static string Pending=>Path.Combine(AppContext.BaseDirectory,"permission-request.json");
     internal static string Approval=>Path.Combine(AppContext.BaseDirectory,"permission-grant.json");
     internal bool Matches(Routes routes)=>Revision!=Guid.Empty && routes.Revision==Revision && routes.Selected==Kind &&
         Expires>DateTime.UtcNow.Ticks && !Activity.Blocked;
+    internal bool IsLive(){
+        if(Owner<=0)return false;
+        try{
+            using var process=System.Diagnostics.Process.GetProcessById(Owner);
+            return !process.HasExited && process.StartTime.ToUniversalTime().Ticks<=Expires-TimeSpan.FromMinutes(Once?5:480).Ticks;
+        }catch(Exception){return false;}
+    }
     internal static AppConsent? Read(string file){
         try{return Exchange.Read<AppConsent>(file,16384);}
         catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException){return null;}
@@ -20,7 +27,7 @@ internal sealed record AppConsent(Guid Revision,Backend Kind,string Executable,l
 
     internal AppConsent Grant(bool once){
         if(!Eligible(Executable) || !Matches(Routes.Load()))throw new InvalidOperationException();
-        return this with {Hash=Kind==Backend.Child?DesktopPolicy.Fingerprint(Executable):null,Once=once,
+        return this with {Owner=Environment.ProcessId,Hash=Kind==Backend.Child?DesktopPolicy.Fingerprint(Executable):null,Once=once,
             Expires=DateTime.UtcNow.AddMinutes(once?5:480).Ticks};
     }
     internal DesktopPolicy Apply(DesktopPolicy policy){
@@ -43,7 +50,7 @@ internal sealed record AppConsent(Guid Revision,Backend Kind,string Executable,l
         if(routes.Selected==Backend.Child)DesktopPolicy.ApprovedPath(path);
         using var gate=new FileStream(Approval+".lock",FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);
         var approved=Read(Approval);
-        if(approved!=null && approved.Matches(routes) && approved.Executable==path){
+        if(approved!=null && approved.IsLive() && approved.Matches(routes) && approved.Executable==path){
             if(approved.Once)File.Delete(Approval);
             return approved;
         }

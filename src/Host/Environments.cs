@@ -185,7 +185,9 @@ partial class Home
     }
     void CloseGuests(){
         foreach(var kind in guests.Keys.ToArray())DropGuest(kind);
-        Revoke();
+        if(Multi.IsChecked==true)Revoke();
+        File.Delete(AppConsent.Pending);
+        File.Delete(AppConsent.Approval);
     }
     void PumpGuests(){
         int childId=AvailableChild();

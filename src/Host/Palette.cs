@@ -3,12 +3,24 @@ using System.Windows.Media;
 // Every color of the app. To change the palette, edit the tokens here.
 static class Palette
 {
+    internal static readonly bool Dark=AppContextDark();
+    static bool AppContextDark(){
+        if(System.Windows.SystemParameters.HighContrast)return false;
+        if(System.AppContext.TryGetSwitch("EgoDesktop.DarkMode",out bool dark))return dark;
+        return Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1) is 0;
+    }
+    internal static void ApplyTheme(System.Windows.Application app){
+        if(Dark)app.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary{
+            Source=new System.Uri("pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.Dark.xaml")
+        });
+    }
+    static SolidColorBrush Tone(string light,string dark)=>Of(Dark?dark:light);
     public static readonly SolidColorBrush
-        Ground=Of("#EDEFF3"),Sheet=Of("#FFFFFF"),Ink=Of("#1A1D24"),Sub=Of("#555C6B"),
-        Agent=Of("#2457E6"),AgentDark=Of("#173FB3"),
+        Ground=Tone("#EDEFF3","#16181F"),Sheet=Tone("#FFFFFF","#22252F"),Ink=Tone("#1A1D24","#F4F6FD"),Sub=Tone("#555C6B","#BCC3D4"),
+        Agent=Of("#2457E6"),AgentDark=Tone("#173FB3","#93B6FF"),
         You=Of("#FFB224"),          // only ever means "the person is in control"
-        Line=Of("#DDE1E8"),Soft=Of("#F0F2F6"),Edge=Of("#8B93A3"),Host=Of("#FAFBFC"),
-        BarSub=Of("#B9BFCC"),BarEdge=Of("#596070"),YouEdge=Of("#80560A"),
+        Line=Tone("#DDE1E8","#424858"),Soft=Tone("#F0F2F6","#313746"),Edge=Tone("#8B93A3","#A5ADBE"),Host=Tone("#FAFBFC","#2C3140"),
+        BarSub=Of("#B9BFCC"),BarEdge=Of("#596070"),YouEdge=Tone("#80560A","#F7C15C"),
         Stage=Of("#0D0F13"),Muted=Of("#8A90A0"),White=Of("#FFFFFF");
 
     // Interaction states are mixed from the tokens.

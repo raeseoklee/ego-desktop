@@ -76,7 +76,7 @@ public sealed partial class DesktopTools
         bool Allowed(){
             try{
                 var now=Routes.Load();
-                return !Activity.Blocked && now.Revision==routes.Revision && now.Selected==routes.Selected && (matrix?
+                return !Activity.Blocked && (consent==null || consent.IsLive()) && now.Revision==routes.Revision && now.Selected==routes.Selected && (matrix?
                     routes.Matrix && now.Matrix && routes.MatrixChild==now.MatrixChild &&
                     (now.MatrixChild==0 || Child()==now.MatrixChild && !File.Exists(Pause(now.MatrixChild))) && routes.Guests.SequenceEqual(now.Guests) &&
                     now.Guests.All(g=>!g.Paused && g.Status() is {Paused:false}):
