@@ -22,6 +22,9 @@ runs:
         if ($LASTEXITCODE) { throw 'Light theme tests failed' }
         $env:EGO_TEST_DARK='1'
         dotnet run --project tests/Local -c Release --no-build --no-launch-profile -- src/Host/bin/Release/net10.0-windows/EgoDesktop.dll
+    - name: Check passive monitor counters and interruptions
+      shell: pwsh
+      run: ./tests/Monitor.Tests.ps1
     - name: Build Windows x64 setup
       shell: pwsh
       run: |

@@ -20,6 +20,12 @@ node tests/Clients.mjs claude
 
 The tests use disposable profiles under `artifacts`. They check all 12 tool names and call `session_status` with a fresh offline policy. Codex uses the app server protocol. Claude Code uses a local HTTP fixture on a random loopback port to request the tool. Neither test starts a desktop or needs a paid model. An interrupted test can leave a temporary profile. Do not publish its contents.
 
+### Measure a running desktop
+
+Use PowerShell 7 and a dedicated installation. Run `./tests/Monitor.Tests.ps1` to check the sampler with synthetic counters. Start the workload manually. For a quick check, run `./tests/Monitor.ps1 -Bin $env:EGO_TEST_BIN -Mode Tray -SmokeSeconds 30`. For the full test, replace `-SmokeSeconds 30` with `-Hours 24`. Follow the [release checklist](readiness.md) for other modes.
+
+The monitor follows the process in `host.pid` or the only running Ego Desktop host in that installation. To watch a specific dashboard, add `-WatchId` and its process ID. A restart interrupts the measurement. Check `artifacts/monitor-*/summary.json` and `samples.csv`. Only `Measured` indicates a full interval without detected gaps. Check the workload separately. CPU reflects processes visible at both ends of each interval. Short-lived processes can be missed. Memory includes private bytes for the watched host and a separate total across the installation. Measure VM costs separately.
+
 ## Run from source
 
 Use Windows x64, PowerShell, Task Scheduler and the .NET 10 SDK with Windows Desktop. The scripts can use an SDK in `.dotnet`. The first build requires NuGet access. Run only one host at a time. Close the installed host before starting a development build.
