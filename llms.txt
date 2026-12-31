@@ -6,6 +6,17 @@ The server uses stdio. Version 0.3.0 controls one local child session. Version 0
 
 The links below describe the main branch. Development builds can differ. Check the installed version and the published release before assuming a feature is available.
 
+## Product website
+
+- [Windows desktop automation with MCP](https://raeseoklee.github.io/ego-desktop/)
+- [Install and connect](https://raeseoklee.github.io/ego-desktop/setup/)
+- [Desktop testing prompts](https://raeseoklee.github.io/ego-desktop/examples/)
+- [Ego Desktop, Anode and Playwright](https://raeseoklee.github.io/ego-desktop/compare/)
+- [한국어 홈페이지](https://raeseoklee.github.io/ego-desktop/ko/)
+- [설치 및 MCP 연결](https://raeseoklee.github.io/ego-desktop/ko/setup/)
+- [고객 문의 재현과 테스트 예시](https://raeseoklee.github.io/ego-desktop/ko/examples/)
+- [도구와 실행 환경 비교](https://raeseoklee.github.io/ego-desktop/ko/compare/)
+
 ## Start here
 
 - [Environment use cases and scenario_matrix](https://raw.githubusercontent.com/raeseoklee/ego-desktop/main/docs/environments.md)
