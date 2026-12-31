@@ -98,7 +98,7 @@ for(const lang of ['en','ko']){
   const href=url(i),title=titles[i],description=descriptions[i],image=img(['dashboard','comparison','library','manual'][i])
   const schema={'@context':'https://schema.org','@graph':[
    {'@type':'WebPage',url:href,name:title,description,inLanguage:lang,image,about:{'@id':url(0)+'#app'}},
-   {'@type':'SoftwareApplication','@id':url(0)+'#app',name:'Ego Desktop',url:url(0),description:descriptions[0],operatingSystem:'Windows x64',applicationCategory:'DeveloperApplication',license:repo+'/blob/main/LICENSE',downloadUrl:rel(stable),softwareVersion:stable,installUrl:url(1),screenshot:img('dashboard'),offers:{'@type':'Offer',price:'0',priceCurrency:'USD'}},
+   {'@type':'SoftwareApplication','@id':url(0)+'#app',name:'Ego Desktop',url:url(0),description:descriptions[0],operatingSystem:'Windows x64',applicationCategory:'DeveloperApplication',sameAs:[repo,'https://registry.modelcontextprotocol.io/v0.1/servers/io.github.raeseoklee%2Fego-desktop/versions/0.9.0-beta.1'],license:repo+'/blob/main/LICENSE',downloadUrl:rel(stable),softwareVersion:stable,installUrl:url(1),screenshot:img('dashboard'),offers:{'@type':'Offer',price:'0',priceCurrency:'USD'}},
    ...i?[]:[{'@type':'FAQPage',mainEntity:faq.map(([name,text])=>({'@type':'Question',name,acceptedAnswer:{'@type':'Answer',text}}))}]]}
   const html=`<!doctype html>
 <html lang="${lang}"><head>
@@ -116,7 +116,7 @@ ${['en','ko','x-default'].map(l=>`<link rel="alternate" hreflang="${l}" href="${
 <nav>${labels.map((l,j)=>`<a href="${url(j)}"${i===j?' aria-current="page"':''}>${l}</a>`).join('')}<a href="${repo}">GitHub ↗</a></nav>
 <a class="lang" lang="${t('ko','en')}" href="${url(i,t('ko','en'))}">${t('한국어','English')}</a></header>
 <main>${i?`<article><div class="tag">Ego Desktop / 0${i}</div><h1>${title}</h1><p class="lead">${description}</p>${body}</article>`:body}</main>
-<footer><strong>Ego Desktop · MIT</strong><a href="${doc('SECURITY')}">${t('Security','보안')}</a><a href="${doc('PRIVACY')}">${t('Privacy','개인정보')}</a><a href="${doc('README')}">${t('Documentation','문서')}</a><a href="${site}llms.txt">llms.txt</a><a href="${site}sitemap.xml">Sitemap</a></footer></body></html>`
+<footer><strong>Ego Desktop · MIT</strong><a href="${doc('SECURITY')}">${t('Security','보안')}</a><a href="${doc('PRIVACY')}">${t('Privacy','개인정보')}</a><a href="${doc('README')}">${t('Documentation','문서')}</a><a href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.raeseoklee%2Fego-desktop/versions/0.9.0-beta.1">MCP Registry</a><a href="${site}llms.txt">llms.txt</a><a href="${site}sitemap.xml">Sitemap</a></footer></body></html>`
   pages.push({href,html})
   write(href.slice(site.length)+'index.html',html)
  }

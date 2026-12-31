@@ -15,7 +15,7 @@
 
 </details>
 
-[English](README.md) | **한국어** · [최신 정식 릴리스](https://github.com/raeseoklee/ego-desktop/releases/latest) · [설치 안내](GUIDE.ko.md) · [MCP 사용법](docs/automation.ko.md) · [보안](SECURITY.ko.md) · [개인정보 처리방침](PRIVACY.ko.md) · [공식 사이트](https://raeseoklee.github.io/ego-desktop/ko/) · [llms.txt](llms.txt)
+[English](README.md) | **한국어** · [최신 정식 릴리스](https://github.com/raeseoklee/ego-desktop/releases/latest) · [설치 안내](GUIDE.ko.md) · [MCP 사용법](docs/automation.ko.md) · [보안](SECURITY.ko.md) · [개인정보 처리방침](PRIVACY.ko.md) · [공식 사이트](https://raeseoklee.github.io/ego-desktop/ko/) · [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.raeseoklee%2Fego-desktop/versions/0.9.0-beta.1) · [llms.txt](llms.txt)
 
 Ego Desktop은 AI 에이전트가 별도의 Windows 화면에서 앱을 조작할 수 있도록 해 주는 로컬 MCP(Model Context Protocol) 서버입니다. 기본 설정에서는 에이전트가 [Windows 자식 세션](https://learn.microsoft.com/windows/win32/termserv/child-sessions)에서 작업합니다. 그동안 사용자는 원래 화면에서 마우스와 키보드를 계속 쓸 수 있습니다.
 
