@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.raeseoklee/ego-desktop",
+  "title": "Ego Desktop",
+  "description": "Automate Windows apps in a separate child session. Local stdio MCP server for Windows x64.",
+  "repository": {
+    "url": "https://github.com/raeseoklee/ego-desktop",
+    "source": "github"
+  },
+  "version": "0.9.0-beta.1",
+  "websiteUrl": "https://raeseoklee.github.io/ego-desktop/setup/"
+}

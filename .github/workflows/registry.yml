@@ -1,0 +1,48 @@
+name: Publish MCP Registry entry
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency: publish-mcp-registry
+jobs:
+  register:
+    if: github.ref == 'refs/heads/main' && github.repository == 'raeseoklee/ego-desktop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: server.json
+          sparse-checkout-cone-mode: false
+      - name: Require an immutable release and live setup instructions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          jq -e '.name == "io.github.raeseoklee/ego-desktop" and .websiteUrl == "https://raeseoklee.github.io/ego-desktop/setup/" and (.packages == null) and (.remotes == null)' server.json
+          version=$(jq -er .version server.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[1-9][0-9]*)?$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$version" |
+            jq -e --arg file "EgoDesktop-$version-win-x64.exe" '.immutable and (.draft | not) and any(.assets[]; .name == $file and .state == "uploaded")'
+          curl -fsS --retry 3 "$(jq -r .websiteUrl server.json)" -o "$RUNNER_TEMP/setup.html"
+          grep -Fq "releases/tag/v$version" "$RUNNER_TEMP/setup.html"
+          grep -Fq 'EgoDesktop.Mcp.exe' "$RUNNER_TEMP/setup.html"
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Verify publisher and register the embedded server
+        run: |
+          set -euo pipefail
+          tag=v1.8.63
+          archive=mcp-publisher_linux_amd64.tar.gz
+          base="https://github.com/modelcontextprotocol/registry/releases/download/$tag"
+          curl -fsSL --retry 3 "$base/$archive" -o "$archive"
+          echo "f941fe70294f400d98705b584c889d68172409eca22b392cc1e0a59eaf2ae043  $archive" | sha256sum -c -
+          curl -fsSL --retry 3 "$base/$archive.sigstore.json" -o publisher.sigstore.json
+          cosign verify-blob --bundle publisher.sigstore.json \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$tag" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" "$archive"
+          tar xzf "$archive" mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
