@@ -37,6 +37,8 @@ static class Local
         var launch=new Step("launch",path:app);
         Step.ValidateBatch([attach,new("focus"),new("click",selector:selector),new("drag",x:1,y:2,toX:9,toY:7),
             new("scroll",x:0,y:1,delta:-3),new("wait_for",selector:selector,state:"enabled")],true);
+        Reject(()=>Step.ValidateBatch([attach,new("wait",ms:30000),new("wait",ms:20000)],true),"50 second limit");
+        Step.ValidateBatch([attach,new("wait",ms:30000),new("wait_for",selector:selector,state:"visible",ms:30000)],true);
         Reject(()=>Step.ValidateBatch([],true),"empty");
         Reject(()=>Step.ValidateBatch([attach,new("start",path:app)],true),"internal operation in batch");
         Reject(()=>Step.ValidateBatch(Enumerable.Repeat(attach,65).ToArray(),true),"oversized batch");
@@ -399,6 +401,24 @@ static class Local
         AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable",true);
         RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
         var folder=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"ego-local-"+Guid.NewGuid().ToString("N"))).FullName;
+        var file=Path.Combine(folder,"access.json");
+        try{
+            Check(DesktopPolicy.LoadApproved(file).Mode==AccessMode.Restricted,"clean settings");
+            DesktopPolicy.FirstUse.SaveApproved(file);
+            var original=File.ReadAllBytes(file);
+            Check(DesktopPolicy.LoadApproved(file).Mode==AccessMode.Restricted,"saved restricted policy");
+            foreach(var edited in new[]{DesktopPolicy.Legacy,DesktopPolicy.FirstUse with {Images=ImageScope.Window},
+                DesktopPolicy.FirstUse with {SandboxApps=[@"C:\Test\example.exe"]}}){
+                File.WriteAllText(file,JsonSerializer.Serialize(edited));
+                Reject(()=>DesktopPolicy.LoadApproved(file),"reject unconfirmed permissions");
+            }
+            File.Delete(file);
+            Reject(()=>DesktopPolicy.LoadApproved(file),"missing approved policy");
+            DesktopPolicy.Locked.SaveApproved(file);
+            Check(DesktopPolicy.LoadApproved(file).Mode==AccessMode.Observe,"reviewed settings");
+            File.WriteAllBytes(file,original);
+            Reject(()=>DesktopPolicy.LoadApproved(file),"reject old settings");
+        }finally{Microsoft.Win32.Registry.CurrentUser.DeleteSubKey(DashboardApproval.KeyFor(folder),false);}
         Contract();
         Gestures();
         Replay();

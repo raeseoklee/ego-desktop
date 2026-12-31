@@ -50,6 +50,11 @@ public sealed partial class DesktopTools
     [DllImport("wtsapi32.dll")] private static extern bool WTSQuerySessionInformationW(IntPtr server, int id, int cls, out IntPtr data, out int bytes);
     [DllImport("wtsapi32.dll")] private static extern void WTSFreeMemory(IntPtr data);
 
+    static DesktopPolicy ReadPolicy(){
+        try{return DesktopPolicy.Load();}
+        catch(PolicyReviewRequiredException e){throw new ModelContextProtocol.McpException(e.Message);}
+    }
+
     private static int Child()
     {
         if (!WTSGetChildSessionId(out var id) || id <= 0 || id == Parent ||
@@ -65,7 +70,7 @@ public sealed partial class DesktopTools
     public static string Status()
     {
         var routes=Routes.Load();
-        var policy=DesktopPolicy.Load();
+        var policy=ReadPolicy();
         if(routes.Selected!=Backend.Child)return GuestInfo(routes,policy);
         int id = Child();
         return JsonSerializer.Serialize(new
@@ -82,7 +87,7 @@ public sealed partial class DesktopTools
     public static async Task<string> Start(CancellationToken cancellationToken)
     {
         Activity.Check();
-        DesktopPolicy.Load();
+        ReadPolicy();
         var routes=Routes.Load();
         if(routes.Selected!=Backend.Child){routes.Require(routes.Selected);return Status();}
         if (Child() != 0) return Status();
@@ -102,7 +107,7 @@ public sealed partial class DesktopTools
     {
         Activity.Check();
         if(Routes.Load().Selected!=Backend.Child)throw new InvalidOperationException("Guest size is managed in the guest console");
-        if(DesktopPolicy.Load().Mode==AccessMode.Observe)throw new UnauthorizedAccessException("Observe mode blocks resizing");
+        if(ReadPolicy().Mode==AccessMode.Observe)throw new UnauthorizedAccessException("Observe mode blocks resizing");
         if(!Resolution.Try($"{width}x{height}",out var size)) throw new ArgumentException("Unsupported display size");
         if(!await Gate.WaitAsync(0,cancellationToken)) throw new InvalidOperationException("Busy");
         try {
@@ -151,23 +156,26 @@ public sealed partial class DesktopTools
         return Status();
     }
 
-    [McpServerTool(Name = "desktop_run"), Description("Run 1–64 ordered selected desktop steps. Start with launch(path,args) or attach(pid). Use focus after launch/attach before foreground actions. It may restore the window and click its exposed title bar. Use maximize/minimize/restore, snapshot, move/click/right_click/double_click(x,y), scroll(x,y,delta signed notches, positive up), drag(x,y,toX,toY,ms), type(text), press(key), wait(ms), record/stop_record, capture_window or capture (whole screen). find/click/invoke/set_value(text)/assert_element/wait_for(ms) take selector {automationId or name, optional controlType}. State: visible, absent, enabled, disabled, checked, unchecked or value with text. Coordinates use target pixels. Check session_status for local permissions.")]
+    [McpServerTool(Name = "desktop_run"), Description("Run 1–64 ordered selected desktop steps. The whole batch has a 50-second limit including launches and waits. Each wait is at most 30000 ms. Split longer work across calls. Start with launch(path,args) or attach(pid). Use focus after launch/attach before foreground actions. It may restore the window and click its exposed title bar. Use maximize/minimize/restore, snapshot, move/click/right_click/double_click(x,y), scroll(x,y,delta signed notches, positive up), drag(x,y,toX,toY,ms), type(text), press(key), wait(ms), record/stop_record, capture_window or capture (whole screen). find/click/invoke/set_value(text)/assert_element/wait_for(ms) take selector {automationId or name, optional controlType}. State: visible, absent, enabled, disabled, checked, unchecked or value with text. Coordinates use target pixels. Check session_status for local permissions.")]
     public static async Task<CallToolResult> Run(Step[] steps, CancellationToken cancellationToken)
     {
-        Step.ValidateBatch(steps,true);
+        try{Step.ValidateBatch(steps,true);}
+        catch(BatchTimeException e){throw new ModelContextProtocol.McpException(e.Message);}
         var routes=Routes.Load();
-        var currentPolicy=DesktopPolicy.Load();
-        var consent=AppConsent.Review(routes,currentPolicy,steps);
-        (consent?.Apply(currentPolicy)??currentPolicy).Target(routes.Selected).CheckAll(steps,routes.Selected!=Backend.Child);
         if (!await Gate.WaitAsync(0, cancellationToken)) throw new InvalidOperationException("Busy");
-        try { return await Execute(routes,routes.Selected,steps,cancellationToken,false,consent:consent); }
+        try {
+            var currentPolicy=ReadPolicy();
+            var consent=AppConsent.Review(routes,currentPolicy,steps);
+            (consent?.Apply(currentPolicy)??currentPolicy).Target(routes.Selected).CheckAll(steps,routes.Selected!=Backend.Child);
+            return await Execute(routes,routes.Selected,steps,cancellationToken,false,consent:consent);
+        }
         finally { Gate.Release(); }
     }
 
     private static async Task<CallToolResult> RunWorker(Step[] steps, CancellationToken token,Func<bool> allowed,Guid runId,AppConsent? consent)
     {
         var policyVersion=File.GetLastWriteTimeUtc(DesktopPolicy.FileName);
-        var policy=DesktopPolicy.Load();
+        var policy=ReadPolicy();
         (consent?.Apply(policy)??policy).CheckAll(steps);
         int id = Child();
         if (id == 0 || File.Exists(Pause(id))) throw new InvalidOperationException("Session offline or under user control");

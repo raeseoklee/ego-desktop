@@ -45,6 +45,7 @@ partial class Worker
     static Lease lease;
     static Evidence evidence;
     static DesktopPolicy policy;
+    static AppConsent launchConsent;
     static DateTime policyVersion;
     static string cancelFile;
     static void CheckControl()
@@ -127,7 +128,11 @@ partial class Worker
             case "launch":
                 if (!Path.IsPathRooted(s.path) || !File.Exists(s.path)) throw new Exception("Use an absolute executable path");
                 app?.Dispose();
-                app = Process.Start(new ProcessStartInfo(s.path, s.args ?? "") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(s.path) });
+                void Launch()=>app=Process.Start(new ProcessStartInfo(s.path,s.args??""){
+                    UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(s.path)
+                })??throw new InvalidOperationException("Application did not start");
+                if(launchConsent==null)Launch();
+                else launchConsent.Dispatch(Launch);
                 if(app.SessionId!=session)throw new Exception("Wrong launch session");
                 if(policy.Mode!=AccessMode.Full)policy.CheckApp(app.MainModule.FileName);
                 Log("launched pid=" + app.Id);
@@ -217,13 +222,14 @@ partial class Worker
                 var steps = JsonSerializer.Deserialize<Step[]>(File.ReadAllText(Path.Combine(dir, "steps.json")), new JsonSerializerOptions { IncludeFields = true });
                 Step.ValidateBatch(steps,false);
                 policyVersion=File.GetLastWriteTimeUtc(DesktopPolicy.FileName);
-                policy=DesktopPolicy.Load();
+                policy=parent==0?DesktopPolicy.ReadForReview():DesktopPolicy.Load();
                 if(parent>0 && File.Exists(Path.Combine(dir,"grant.json"))){
                     var grant=Exchange.Read<AppConsent>(Path.Combine(dir,"grant.json"),16384);
                     if(!grant.IsLive() || grant.Kind!=Backend.Child || !grant.Matches(Routes.Load()) ||
                        steps[0].op!="launch" || steps[0].path!=grant.Executable || Array.FindAll(steps,s=>s.op=="launch").Length!=1)
                         throw new UnauthorizedAccessException();
                     policy=grant.Apply(policy);
+                    launchConsent=grant;
                 }
                 policy.CheckAll(steps);
                 CheckControl();

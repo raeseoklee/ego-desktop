@@ -6,6 +6,8 @@ This policy covers the Ego Desktop Windows application, local MCP server and opt
 
 ## Settings copies and activity
 
+The 0.9.0-beta.2 development build stores SHA-256 digests of approved settings and temporary grants under `HKCU\Software\Ego Desktop\Approvals`, grouped by installation path digest. These records can remain after uninstall. They contain no screenshots or passwords.
+
 If you confirm client registration, Quick setup backs up the entire existing MCP configuration beside the file. It can include credentials for other servers. App settings backups and recovery copies can contain allowed paths, file hashes, mask areas and permissions. Restore only trusted copies.
 
 Launch approval files can include application paths. Activity events remain in `control.log` and its previous file. Report cleanup does not remove settings backups, activity logs or exported results. Protect the copies that you need and delete unused copies.

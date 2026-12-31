@@ -34,7 +34,10 @@ if($McpReplay){
 }
 $exe="$folder\EgoFixture.exe"
 $policy=@{Mode='Restricted';Apps=@($exe);Images='Window';Recording=$false;MaskPasswords=$true;KeepDays=0}
-function Save-FixturePolicy { $policy|ConvertTo-Json|Set-Content "$folder\access.json" -Encoding utf8 }
+function Save-FixturePolicy {
+    $policy|ConvertTo-Json|Set-Content "$folder\access.json" -Encoding utf8
+    & "$PSScriptRoot\FixtureApproval.ps1" -Folder $folder.FullName
+}
 if(!$McpReplay){Save-FixturePolicy}
 function Assert-FixtureIdle {
     $now=0
@@ -171,5 +174,6 @@ try{
     Invoke-FixtureBatch @(@{op='snapshot';expected='App not approved'}) 'failed'
 }finally{
     New-Item "$folder\fixture.close" -ItemType File -Force|Out-Null
+    & "$PSScriptRoot\FixtureApproval.ps1" -Folder $folder.FullName -File cleanup
     Write-Host "Test folder $folder"
 }

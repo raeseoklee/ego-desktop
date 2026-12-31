@@ -3,6 +3,8 @@ using System;
 using System.IO;
 using System.Linq;
 
+internal sealed class BatchTimeException(string message) : ArgumentException(message);
+
 public sealed record Selector(string? automationId=null,string? name=null,string? controlType=null);
 
 public sealed record Step(string op,string? path=null,string? args=null,int pid=0,
@@ -66,5 +68,7 @@ public sealed record Step(string op,string? path=null,string? args=null,int pid=
         if(mcp && (steps[0].op is not ("launch" or "attach") || steps.Any(s=>s.op is "start" or "measure")))
             throw new ArgumentException("Begin with launch or attach. Internal operations are unavailable.");
         foreach(var s in steps)s.Validate();
+        if(mcp && steps.Where(s=>s.op=="wait").Sum(s=>s.ms)>=50000)
+            throw new BatchTimeException("Explicit waits reach the 50-second batch limit. Split the steps across calls.");
     }
 }

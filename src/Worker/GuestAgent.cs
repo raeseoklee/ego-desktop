@@ -88,7 +88,7 @@ partial class Worker
                         Directory.CreateDirectory(work);
                         try{
                             Exchange.Validate(cmd);
-                            cmd.Policy.ForGuest().Save();
+                            cmd.Policy.ForGuest().SaveGuest();
                             Exchange.Write(Path.Combine(work,"steps.json"),cmd.Steps);
                             cancelAt=0;
                             job=Process.Start(new ProcessStartInfo(Environment.ProcessPath,$"{session} 0 {cmd.Run}"){

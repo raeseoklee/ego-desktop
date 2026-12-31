@@ -106,7 +106,8 @@ public sealed partial class DesktopTools
                 throw new OperationCanceledException("Guest disconnected, paused or settings changed");
         }
         Check();
-        Exchange.Write(link.Request,cmd);
+        if(consent==null)Exchange.Write(link.Request,cmd);
+        else consent.Dispatch(()=>{Check();Exchange.Write(link.Request,cmd);});
         try{
             // The relay can deliver a result one poll before the worker's idle heartbeat.
             // Keep the dispatch lock and all cancellation checks until both have arrived.

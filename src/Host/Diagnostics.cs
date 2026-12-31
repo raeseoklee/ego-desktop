@@ -139,7 +139,7 @@ partial class Home
                             Revoke();
                             Activity.Note(Decision.AccessChanged,selected);
                         }else{
-                            Exchange.Write(AppConsent.Approval,grant);
+                            grant.SaveApproval();
                             Activity.Note(grant.Once?Decision.Once:Decision.Session,selected);
                         }
                         Say(Loc.Text("PolicySaved"));

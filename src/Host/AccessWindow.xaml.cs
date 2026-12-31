@@ -7,7 +7,7 @@ using Microsoft.Win32;
 
 partial class AccessWindow : Window
 {
-    bool ready;
+    bool ready,reviewRequired;
     readonly System.Collections.Generic.Dictionary<string,string> pins=new(StringComparer.OrdinalIgnoreCase);
     public AccessWindow()
     {
@@ -18,7 +18,14 @@ partial class AccessWindow : Window
         DesktopPolicy policy;
         try{policy=DesktopPolicy.Load();}
         catch(Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException){
+            reviewRequired=true;
             policy=DesktopPolicy.Locked;
+            // Only offer an old installation's unconfirmed settings for inspection.
+            // For a changed or missing approved file start with all permissions off.
+            try{
+                if(DashboardApproval.Read(DesktopPolicy.FileName)==null)
+                    policy=DesktopPolicy.ReadForReview();
+            }catch(Exception invalid) when(invalid is IOException or InvalidDataException or UnauthorizedAccessException or JsonException){}
             Feedback.Text=Loc.Text("PolicyInvalid");
         }
         Full.IsChecked=policy.Mode==AccessMode.Full;
@@ -103,6 +110,9 @@ partial class AccessWindow : Window
             KeepDays=days,Apps=Apps.Items.Cast<string>().ToArray()
         };
         try{
+            if(reviewRequired && MessageBox.Show(this,Loc.Text("PolicyReview")+"\n\n"+
+                Loc.Text(policy.Mode.ToString())+" · "+Loc.Text(NoImages.IsChecked==true?"NoImages":WindowOnly.IsChecked==true?"WindowOnly":"Entire"),
+                Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
             policy.Save();
             DialogResult=true;
         }catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException){

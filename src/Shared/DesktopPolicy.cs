@@ -7,6 +7,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+internal sealed class PolicyReviewRequiredException(string message) : UnauthorizedAccessException(message);
+
 enum AccessMode { Full, Restricted, Observe }
 enum ImageScope { Off, Window, Desktop }
 
@@ -40,14 +42,25 @@ sealed record DesktopPolicy
         Converters={new JsonStringEnumConverter(allowIntegerValues:false)}
     };
     public static string FileName=>Path.Combine(AppContext.BaseDirectory,"access.json");
-    public static DesktopPolicy Load()
+    public static DesktopPolicy Load()=>LoadApproved(FileName);
+    internal static DesktopPolicy LoadApproved(string file)
     {
-        try{
-            var policy=JsonSerializer.Deserialize<DesktopPolicy>(File.ReadAllText(FileName),Options);
-            if(policy==null)throw new InvalidDataException("Invalid access settings");
-            policy.Validate();
-            return policy;
-        }catch(FileNotFoundException){return FirstUse;}
+        var expected=DashboardApproval.Read(file);
+        byte[]? data=null;
+        try{data=Exchange.Bytes(file,1024*1024);}
+        catch(FileNotFoundException) when(expected==null){return FirstUse;}
+        catch(FileNotFoundException){}
+        if(data==null || DashboardApproval.Digest(data)!=expected)
+            throw new PolicyReviewRequiredException("Open Access & privacy in the dashboard. Review and save permissions before running automation.");
+        return Parse(data);
+    }
+    internal static DesktopPolicy ReadForReview()=>Parse(Exchange.Bytes(FileName,1024*1024));
+    static DesktopPolicy Parse(byte[] data)
+    {
+        var json=System.Text.Encoding.UTF8.GetString(data).TrimStart('\uFEFF');
+        var policy=JsonSerializer.Deserialize<DesktopPolicy>(json,Options)??throw new InvalidDataException("Invalid access settings");
+        policy.Validate();
+        return policy;
     }
     public void Validate()
     {
@@ -62,14 +75,18 @@ sealed record DesktopPolicy
             (Images==ImageScope.Off && Recording))
             throw new InvalidDataException("Invalid access settings");
     }
-    public void Save()
+    public void Save()=>SaveApproved(FileName);
+    internal void SaveApproved(string file)
     {
         Validate();
-        var tmp=FileName+"."+Guid.NewGuid().ToString("N");
-        try{
-            File.WriteAllText(tmp,JsonSerializer.Serialize(this,Options));
-            File.Move(tmp,FileName,true);
-        }finally{File.Delete(tmp);}
+        var data=JsonSerializer.SerializeToUtf8Bytes(this,Options);
+        if(data.Length>1024*1024)throw new InvalidDataException("Access settings too large");
+        DashboardApproval.Save(file,data);
+    }
+    // Disposable guest workers receive their own per-run policy from the parent.
+    internal void SaveGuest(){
+        Validate();
+        File.WriteAllText(FileName,JsonSerializer.Serialize(this,Options));
     }
     public static string ApprovedPath(string file)
     {

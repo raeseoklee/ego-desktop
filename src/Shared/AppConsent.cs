@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 
 // Single-target launch approvals. No request is kept waiting for a human.
 internal sealed record AppConsent(Guid Revision,Backend Kind,string Executable,long Expires,string? Hash=null,bool Once=false,int Owner=0)
@@ -41,6 +42,38 @@ internal sealed record AppConsent(Guid Revision,Backend Kind,string Executable,l
         if(Kind==Backend.HyperV)return policy with {HyperVApps=[..policy.HyperVApps??policy.GuestApps,Executable]};
         throw new InvalidDataException();
     }
+    static FileStream Lock()=>new(Approval+".lock",FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);
+    internal void SaveApproval(){
+        using var gate=Lock();
+        if(!IsLive() || !Matches(Routes.Load()))throw new InvalidOperationException("Session changed");
+        DashboardApproval.Save(Approval,JsonSerializer.SerializeToUtf8Bytes(this));
+    }
+    static AppConsent? Approved(){
+        var digest=DashboardApproval.Read(Approval);
+        if(digest==null)return null;
+        try{
+            var data=Exchange.Bytes(Approval,16384);
+            return DashboardApproval.Digest(data)==digest?JsonSerializer.Deserialize<AppConsent>(data):null;
+        }catch(FileNotFoundException){return null;}
+    }
+    // Serialize across all MCP processes. The child calls this only after taking the
+    // input lease. For a guest the commit point is publishing the request to its relay.
+    internal void Dispatch(Action send){
+        using var gate=Lock();
+        if(Approved()!=this || !IsLive() || !Matches(Routes.Load()))
+            throw new UnauthorizedAccessException("Approval expired or already used");
+        if(!Once){send();return;}
+        var digest=DashboardApproval.Read(Approval);
+        DashboardApproval.Set(Approval,null);
+        try{send();}
+        catch{
+            // No launch or publication occurred. Keep the original deadline and identity.
+            DashboardApproval.Set(Approval,digest);
+            throw;
+        }
+        try{File.Delete(Approval);}
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException){}
+    }
     internal static AppConsent? Review(Routes routes,DesktopPolicy policy,Step[] steps){
         if(policy.Mode!=AccessMode.Restricted || routes.Revision==Guid.Empty || Activity.Blocked ||
             steps[0] is not {op:"launch",path:string path} || !string.IsNullOrEmpty(steps[0].args) ||
@@ -48,10 +81,9 @@ internal sealed record AppConsent(Guid Revision,Backend Kind,string Executable,l
         var paths=routes.Selected==Backend.Child?policy.Apps:policy.Target(routes.Selected).GuestApps;
         if(paths.Contains(path,StringComparer.OrdinalIgnoreCase))return null;
         if(routes.Selected==Backend.Child)DesktopPolicy.ApprovedPath(path);
-        using var gate=new FileStream(Approval+".lock",FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);
-        var approved=Read(Approval);
+        using var gate=Lock();
+        var approved=Approved();
         if(approved!=null && approved.IsLive() && approved.Matches(routes) && approved.Executable==path){
-            if(approved.Once)File.Delete(Approval);
             return approved;
         }
         var current=Read(Pending);

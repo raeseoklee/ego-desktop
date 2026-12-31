@@ -1,4 +1,4 @@
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {join} from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
@@ -30,7 +30,12 @@ if(offline){
       copyFileSync(join(source,file),join(bin,file));
   }
 }
+function approveFixture(file='access.json'){
+  assert(offline);
+  execFileSync('pwsh.exe',['-NoProfile','-File',join(import.meta.dirname,'FixtureApproval.ps1'),bin,file],{windowsHide:true});
+}
 if(soak)writeFileSync(join(bin,'access.json'),JSON.stringify({Mode:'Observe',Images:'Off',Recording:false,MaskPasswords:true,KeepDays:0,Apps:[]}));
+if(soak)approveFixture();
 const server=spawn(join(bin,'EgoDesktop.Mcp.exe'),[],{windowsHide:true,stdio:['pipe','pipe',soak?'ignore':'inherit']});
 const lines=createInterface({input:server.stdout})[Symbol.asyncIterator]();
 let seq=0;
@@ -53,6 +58,7 @@ try {
   await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'ego-smoke',version:'1'}});
   await rpc('notifications/initialized',{},true);
   const list=await rpc('tools/list',{});
+  assert.match(list.tools.find(t=>t.name==='desktop_run').description,/50-second/);
   console.log(list.tools.map(t=>t.name));
   for (const name of ['session_status','session_start','session_resize','session_check','session_handoff','desktop_run',
     'scenario_save','scenario_list','scenario_run','scenario_matrix','run_details','compare_runs']) {
@@ -68,6 +74,7 @@ try {
   server.stdin.end();
   if(server.exitCode===null && server.signalCode===null)await once(server,'exit');
   clearTimeout(timeout);
+  if(offline)approveFixture("cleanup");
   if(offline)rmSync(bin,{recursive:true,force:true,maxRetries:3});
 }
 
@@ -145,17 +152,55 @@ async function contracts(){
   assert.equal(pending.Executable,app);
   const grant=join(bin,'permission-grant.json');
   writeFileSync(grant,JSON.stringify({...pending,Owner:process.pid,Once:true,Expires:pending.Expires+10000000}));
+  // A document alone cannot grant access.
+  await assert.rejects(tool('desktop_run',request));
+  assert(existsSync(grant));
+  approveFixture('permission-grant.json');
   writeFileSync(join(bin,'automation.pause'),'user');
   assert.equal((await json('session_status')).paused,true);
   await assert.rejects(tool('desktop_run',request));
   await assert.rejects(tool('session_start'));
   assert(existsSync(grant));
   rmSync(join(bin,'automation.pause'));
-  await assert.rejects(tool('desktop_run',request)); // No connected guest. Grant cannot be reused.
+  await assert.rejects(tool('desktop_run',request)); // No connected guest.
+  assert(existsSync(grant));
+  await assert.rejects(tool('desktop_run',{steps:[...request.steps,{op:'capture'}]}));
+  assert(existsSync(grant));
+  await assert.rejects(tool('desktop_run',{steps:[...request.steps,{op:'wait',ms:30000},{op:'wait',ms:30000}]}),/50-second/);
+  assert(existsSync(grant));
+  const guest={Kind:1,Id:randomUUID(),Machine:'00000000-0000-0000-0000-000000000000',Label:'Sandbox'};
+  const channel=join(bin,'guests',guest.Id.replaceAll('-',''));
+  const status=join(channel,'out','status.json'),work=join(channel,'in','request.json');
+  const heartbeat=Working=>writeFileSync(status,JSON.stringify({Id:guest.Id,Tick:621355968000000000+(Date.now()-100)*10000,
+    Width:1280,Height:720,Paused:false,Working,Frame:0}));
+  mkdirSync(join(channel,'out'),{recursive:true});
+  writeFileSync(join(bin,'environments.json'),JSON.stringify({Selected:1,Guests:[guest],Matrix:false,Revision:revision}));
+  const savedGrant=readFileSync(grant);
+  heartbeat(true);
+  await assert.rejects(tool('desktop_run',request)); // Busy
+  assert(existsSync(grant));
+  heartbeat(false);
+  await assert.rejects(tool('desktop_run',request)); // Relay input directory missing
+  assert(existsSync(grant));
+  mkdirSync(join(channel,'in'));
+  const relay=setInterval(()=>{
+    if(!existsSync(work))return;
+    clearInterval(relay);
+    const {Run}=JSON.parse(readFileSync(work));
+    writeFileSync(join(channel,'out',Run+'.json'),JSON.stringify({Run,Channel:guest.Id,Log:'fixture',Screens:[],Frames:[],
+      Summary:{format:'ego-desktop/1',outcome:'PASS',failedStep:0,operations:['launch'],durationMs:10,frames:0}}));
+  },25);
+  try{await tool('desktop_run',request);}finally{clearInterval(relay);}
   assert(!existsSync(grant));
+  writeFileSync(grant,savedGrant);
+  await assert.rejects(tool('desktop_run',request));
+  assert(!existsSync(work));
   rmSync(join(bin,'environments.json'));
   console.log('PASS restricted defaults, emergency lock and one-time approval');
   writeFileSync(join(bin,'access.json'),JSON.stringify({Mode:'Full',Images:'Desktop',KeepDays:0,Recording:true,MaskPasswords:false,Apps:[]}));
+  await assert.rejects(tool('session_status'),/Access & privacy/); // Existing file without a matching dashboard record.
+  approveFixture();
+  assert.equal((await json('session_status')).access,'Full');
   const selector={automationId:'search',controlType:'Edit'};
   const steps=[
     {op:'launch',path:join(bin,'dummy.exe'),args:'argument-private'},
@@ -177,6 +222,14 @@ async function contracts(){
   await environments(json,saved.id);
   const policy=join(bin,'access.json');
   writeFileSync(policy,JSON.stringify({Mode:'Observe',Images:'Off',KeepDays:0,Recording:false,MaskPasswords:true,Apps:[]}));
+  await assert.rejects(tool('session_status'));
+  approveFixture();
+  assert.equal((await json('session_status')).access,'Observe');
+  const original=readFileSync(policy);
+  writeFileSync(policy,JSON.stringify({...JSON.parse(original),Mode:'Full'}));
+  await assert.rejects(tool('session_status'));
+  await assert.rejects(tool('scenario_save',{title:'unconfirmed',steps}));
+  writeFileSync(policy,original);
   assert.equal((await json('session_status')).access,'Observe');
   await assert.rejects(tool('scenario_save',{title:'blocked',steps}));
   await assert.rejects(tool('scenario_run',{id:saved.id,inputs:['arg','txt','S','234','value'].map((value,i)=>({step:i+1,value}))}));
@@ -347,6 +400,7 @@ async function workerMatrix(){
   const guests=[];
   const ticks=()=>621355968000000000+(Date.now()-100)*10000;
   writeFileSync(join(bin,'access.json'),JSON.stringify({Mode:'Observe',Images:'Off',KeepDays:0,Recording:false,MaskPasswords:true,Apps:[]}));
+  approveFixture();
   function relay(g,stop=false){
     const {remote,local,link}=g;
     write(join(remote,'in','control.json'),JSON.stringify({Id:link.Id,Tick:ticks(),Pause:false,Stop:stop,Preview:false}));
@@ -413,6 +467,7 @@ async function repeatScenario(){
   const base=join(bin,'guests',link.Id.replaceAll('-',''));
   for(const name of ['in','out'])mkdirSync(join(base,name),{recursive:true});
   write(join(bin,'access.json'),{Mode:'Observe',Images:'Off',Recording:false,MaskPasswords:true,KeepDays:0,Apps:[]});
+  approveFixture();
   const settings=join(bin,'environments.json');
   const status=()=>write(join(base,'out','status.json'),{Id:link.Id,Tick:621355968000000000+(Date.now()-100)*10000,
     Width:1280,Height:720,Paused:false,Working:false,Frame:0});
