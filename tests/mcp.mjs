@@ -136,7 +136,8 @@ async function contracts(){
   assert.equal(defaults.images,'Off');
   assert.equal(defaults.recording,false);
   await assert.rejects(tool('desktop_run',{steps:[{op:'launch',path:join(bin,'dummy.exe')}]}));
-  const revision=randomUUID(),app=join(bin,'dummy.exe');
+  // A guest path is independent of the runner's TEMP (which may use an 8.3 alias).
+  const revision=randomUUID(),app='C:\\Ego Test\\dummy.exe';
   writeFileSync(join(bin,'environments.json'),JSON.stringify({Selected:1,Guests:[],Matrix:false,Revision:revision}));
   const request={steps:[{op:'launch',path:app}]};
   await assert.rejects(tool('desktop_run',request));
