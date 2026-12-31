@@ -2,7 +2,7 @@ const {mkdirSync,readFileSync,writeFileSync,copyFileSync,existsSync}=require('no
 const assert=require('node:assert/strict')
 const site='https://raeseoklee.github.io/ego-desktop/',repo='https://github.com/raeseoklee/ego-desktop'
 const out='artifacts/pages/',paths=['','setup/','examples/','compare/']
-const stable='0.4.0',beta='0.9.0-beta.1'
+const stable='0.4.0',beta='0.9.0-beta.2'
 const rel=v=>repo+'/releases/tag/v'+v
 const pages=[]
 function write(file,data){mkdirSync(out+file.slice(0,file.lastIndexOf('/')+1),{recursive:true});writeFileSync(out+file,data)}
@@ -51,16 +51,16 @@ for(const lang of ['en','ko']){
  <section><h2>${t('Start with a test app','테스트 앱으로 시작하기')}</h2>
  <div class="grid">${[1,2,3].map(i=>`<a href="${url(i)}"><b>0${i} / ${labels[i]}</b><h3>${titles[i]} ↗</h3><p>${descriptions[i]}</p></a>`).join('')}</div></section>
  <section><h2>${t('Before you connect','연결하기 전에')}</h2>
- <p>${t('Child sessions share your Windows account. The stable installer defaults to Full access. New beta profiles use Restricted access with capture and recording off. Saved policies still apply.','자식 세션은 현재 Windows 계정을 공유합니다. 정식 버전의 기본값은 전체 허용입니다. 베타에서 새로 설정하면 제한 모드로 시작하고 캡처와 녹화가 꺼져 있습니다. 기존에 저장한 권한은 유지됩니다.')}</p>
+ <p>${t('Child sessions share your Windows account. The stable installer defaults to Full access. New beta profiles use Restricted access with capture and recording off. After upgrading, review and save your permissions in Access &amp; privacy before connecting.','자식 세션은 현재 Windows 계정을 공유합니다. 정식 버전의 기본값은 전체 허용입니다. 베타에서 새로 설정하면 제한 모드로 시작하고 캡처와 녹화가 꺼져 있습니다. 업그레이드했다면 연결 전에 권한 및 개인정보에서 기존 권한을 확인하고 다시 저장하세요.')}</p>
  ${faq.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>`
  const steps=t([
  'Download the Windows x64 installer. Check the SHA-256 and the GitHub build attestation. Install the app for your account. It includes the MCP server and .NET runtime.',
- 'Open Access &amp; privacy. Choose Restricted and add a trusted test app. Leave screenshots and recording off. A child session shares your files and credentials.',
+ 'Open Access &amp; privacy. Choose Restricted, add a trusted test app and save your changes. Leave screenshots and recording off. A child session shares your files and credentials.',
  'Select Child Session. Enable child sessions if prompted. This machine setting needs administrator approval. Start the session. Sign in only through Windows.',
  'Select Test connection. Under MCP server · stdio, copy the command path. In your MCP client, add ego-desktop as a local stdio server. Use that path without arguments. Restart the client.'
  ],[
  'Windows x64 설치 파일을 내려받아 SHA-256과 GitHub 빌드 출처를 확인하세요. 현재 계정에 설치하면 MCP 서버와 .NET 런타임도 함께 설치됩니다.',
- '권한 및 개인정보에서 제한 모드를 선택하고 신뢰하는 테스트 앱을 추가하세요. 캡처와 녹화는 꺼 두세요. 자식 세션은 원래 화면과 파일 및 자격 증명을 공유합니다.',
+ '권한 및 개인정보에서 제한 모드를 선택하고 신뢰하는 테스트 앱을 추가한 뒤 저장하세요. 캡처와 녹화는 꺼 두세요. 자식 세션은 원래 화면과 파일 및 자격 증명을 공유합니다.',
  'Child Session을 선택하세요. 자식 세션을 활성화하려면 관리자 승인이 필요합니다. 세션을 시작하고 Windows 로그인 창에서만 인증하세요.',
  '연결 테스트를 누르세요. MCP 서버 · stdio에서 실행 파일 경로를 복사하세요. 클라이언트에 ego-desktop을 로컬 stdio 서버로 추가하고 인수 없이 복사한 경로를 지정하세요. 클라이언트를 다시 시작하세요.'
  ])
@@ -98,7 +98,7 @@ for(const lang of ['en','ko']){
   const href=url(i),title=titles[i],description=descriptions[i],image=img(['dashboard','comparison','library','manual'][i])
   const schema={'@context':'https://schema.org','@graph':[
    {'@type':'WebPage',url:href,name:title,description,inLanguage:lang,image,about:{'@id':url(0)+'#app'}},
-   {'@type':'SoftwareApplication','@id':url(0)+'#app',name:'Ego Desktop',url:url(0),description:descriptions[0],operatingSystem:'Windows x64',applicationCategory:'DeveloperApplication',sameAs:[repo,'https://registry.modelcontextprotocol.io/v0.1/servers/io.github.raeseoklee%2Fego-desktop/versions/0.9.0-beta.1'],license:repo+'/blob/main/LICENSE',downloadUrl:rel(stable),softwareVersion:stable,installUrl:url(1),screenshot:img('dashboard'),offers:{'@type':'Offer',price:'0',priceCurrency:'USD'}},
+   {'@type':'SoftwareApplication','@id':url(0)+'#app',name:'Ego Desktop',url:url(0),description:descriptions[0],operatingSystem:'Windows x64',applicationCategory:'DeveloperApplication',sameAs:[repo,'https://registry.modelcontextprotocol.io/v0.1/servers/io.github.raeseoklee%2Fego-desktop/versions/latest'],license:repo+'/blob/main/LICENSE',downloadUrl:rel(stable),softwareVersion:stable,installUrl:url(1),screenshot:img('dashboard'),offers:{'@type':'Offer',price:'0',priceCurrency:'USD'}},
    ...i?[]:[{'@type':'FAQPage',mainEntity:faq.map(([name,text])=>({'@type':'Question',name,acceptedAnswer:{'@type':'Answer',text}}))}]]}
   const html=`<!doctype html>
 <html lang="${lang}"><head>
@@ -116,7 +116,7 @@ ${['en','ko','x-default'].map(l=>`<link rel="alternate" hreflang="${l}" href="${
 <nav>${labels.map((l,j)=>`<a href="${url(j)}"${i===j?' aria-current="page"':''}>${l}</a>`).join('')}<a href="${repo}">GitHub ↗</a></nav>
 <a class="lang" lang="${t('ko','en')}" href="${url(i,t('ko','en'))}">${t('한국어','English')}</a></header>
 <main>${i?`<article><div class="tag">Ego Desktop / 0${i}</div><h1>${title}</h1><p class="lead">${description}</p>${body}</article>`:body}</main>
-<footer><strong>Ego Desktop · MIT</strong><a href="${doc('SECURITY')}">${t('Security','보안')}</a><a href="${doc('PRIVACY')}">${t('Privacy','개인정보')}</a><a href="${doc('README')}">${t('Documentation','문서')}</a><a href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.raeseoklee%2Fego-desktop/versions/0.9.0-beta.1">MCP Registry</a><a href="${site}llms.txt">llms.txt</a><a href="${site}sitemap.xml">Sitemap</a></footer></body></html>`
+<footer><strong>Ego Desktop · MIT</strong><a href="${doc('SECURITY')}">${t('Security','보안')}</a><a href="${doc('PRIVACY')}">${t('Privacy','개인정보')}</a><a href="${doc('README')}">${t('Documentation','문서')}</a><a href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.raeseoklee%2Fego-desktop/versions/latest">MCP Registry</a><a href="${site}llms.txt">llms.txt</a><a href="${site}sitemap.xml">Sitemap</a></footer></body></html>`
   pages.push({href,html})
   write(href.slice(site.length)+'index.html',html)
  }

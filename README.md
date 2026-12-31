@@ -1,6 +1,6 @@
 # Ego Desktop
 
-[![Download Stable v0.4.0 for Windows x64](docs/media/stable.svg)](https://github.com/raeseoklee/ego-desktop/releases/download/v0.4.0/EgoDesktop-0.4.0-win-x64.exe) [![Download Beta v0.9.0-beta.1 for Windows x64](docs/media/beta.svg)](https://github.com/raeseoklee/ego-desktop/releases/download/v0.9.0-beta.1/EgoDesktop-0.9.0-beta.1-win-x64.exe)
+[![Download Stable v0.4.0 for Windows x64](docs/media/stable.svg)](https://github.com/raeseoklee/ego-desktop/releases/download/v0.4.0/EgoDesktop-0.4.0-win-x64.exe) [![Download Beta v0.9.0-beta.2 for Windows x64](docs/media/beta.svg)](https://github.com/raeseoklee/ego-desktop/releases/download/v0.9.0-beta.2/EgoDesktop-0.9.0-beta.2-win-x64.exe)
 
 [![Windows build status](https://img.shields.io/github/actions/workflow/status/raeseoklee/ego-desktop/windows.yml?branch=main&label=build&style=flat)](https://github.com/raeseoklee/ego-desktop/actions/workflows/windows.yml) [![MIT license](https://img.shields.io/github/license/raeseoklee/ego-desktop?style=flat)](LICENSE) [![Windows installer downloads (.exe only)](https://raw.githubusercontent.com/raeseoklee/ego-desktop/badges/downloads.svg)](https://github.com/raeseoklee/ego-desktop/releases) [![Verify GitHub Actions provenance](https://img.shields.io/badge/provenance-GitHub%20Actions-116a52)](SECURITY.md)
 
@@ -15,16 +15,16 @@
 
 </details>
 
-**English** | [한국어](README.ko.md) · [Latest stable release](https://github.com/raeseoklee/ego-desktop/releases/latest) · [Setup](GUIDE.md) · [MCP reference](docs/automation.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md) · [Website](https://raeseoklee.github.io/ego-desktop/) · [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.raeseoklee%2Fego-desktop/versions/0.9.0-beta.1) · [llms.txt](llms.txt)
+**English** | [한국어](README.ko.md) · [Latest stable release](https://github.com/raeseoklee/ego-desktop/releases/latest) · [Setup](GUIDE.md) · [MCP reference](docs/automation.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md) · [Website](https://raeseoklee.github.io/ego-desktop/) · [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.raeseoklee%2Fego-desktop/versions/latest) · [llms.txt](llms.txt)
 
 Ego Desktop is a local Model Context Protocol (MCP) server for Windows desktop automation. By default, an AI agent operates apps in a separate [Windows child session](https://learn.microsoft.com/windows/win32/termserv/child-sessions). You can keep typing and using your mouse on your own desktop.
 
 For example, the agent can look up stock levels in an inventory app while you write a report.
 
 > [!WARNING]
-> **Experimental.** Child and parent desktops use the same Windows account. They share access to files, settings and credentials. The beta starts in **Restricted** mode when no policy is saved. It blocks capture and recording by default. Existing settings remain in effect. The public 0.4.0 installer defaults to **Full access**, which permits arbitrary programs and arguments. Use test data.
+> **Experimental.** Child and parent desktops use the same Windows account. They share access to files, settings and credentials. The beta starts in **Restricted** mode when no policy is saved. It blocks capture and recording by default. After upgrading from an earlier version, review and save your permissions in **Access & privacy** before connecting. The public 0.4.0 installer defaults to **Full access**, which permits arbitrary programs and arguments. Use test data.
 
-> **[Download the Windows x64 beta · v0.9.0-beta.1](https://github.com/raeseoklee/ego-desktop/releases/tag/v0.9.0-beta.1)** · [Quick setup and scenarios](docs/workspace.md) · [Verification status](docs/readiness.md)
+> **[Download the Windows x64 beta · v0.9.0-beta.2](https://github.com/raeseoklee/ego-desktop/releases/tag/v0.9.0-beta.2)** · [Quick setup and scenarios](docs/workspace.md) · [Verification status](docs/readiness.md)
 >
 > Install the beta manually. Back up settings and scenarios first. Setup replaces the installed version. The updater offers stable releases only. Sandbox, Hyper-V and long sessions still need real-world testing. [Report issues](https://github.com/raeseoklee/ego-desktop/issues) without private data or raw logs.
 
@@ -47,7 +47,7 @@ The screenshots use sample data. Click the preview to enlarge it.
 
 ## How do I get started?
 
-1. Download `EgoDesktop-<version>-win-x64.exe` from [the beta release](https://github.com/raeseoklee/ego-desktop/releases/tag/v0.9.0-beta.1). The installer is unsigned. [Verify its origin](SECURITY.md#release-verification) before you run it.
+1. Download `EgoDesktop-<version>-win-x64.exe` from [the beta release](https://github.com/raeseoklee/ego-desktop/releases/tag/v0.9.0-beta.2). The installer is unsigned. [Verify its origin](SECURITY.md#release-verification) before you run it.
 2. Install Ego Desktop for your account. The installer includes the .NET runtime. Open **Ego Desktop** from Start.
 3. Open **Access & privacy**. Select the apps that the agent can use. Set the capture and recording permissions.
 4. Select **Child Session** under **Execution environment**. Select **Enable child sessions** if necessary. This changes a machine setting and requires administrator approval. For guests, see [Environment use cases and scenario comparison](docs/environments.md).
