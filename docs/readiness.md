@@ -2,7 +2,7 @@
 
 **English** | [한국어](readiness.ko.md) · [Development tests](development.md)
 
-The 0.9.0-beta.1 build is for evaluation. Keep a test record with the commit, installer SHA-256, OS build, DPI, locale, client version, expected result and actual result. Use synthetic data. Remove paths, account names and screenshots before sharing logs.
+The 0.9.0-beta.2 build is for evaluation. Keep a test record with the commit, installer SHA-256, OS build, DPI, locale, client version, expected result and actual result. Use synthetic data. Remove paths, account names and screenshots before sharing logs.
 
 ## Local evidence
 

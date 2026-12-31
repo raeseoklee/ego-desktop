@@ -1,8 +1,10 @@
 # Set up a test workspace
 
+> **Upgrading from an earlier version?** Before you connect a client, open **Access & privacy** in the dashboard. Review approved apps, capture and recording. Save to confirm the previous settings.
+
 **English** | [한국어](workspace.ko.md) · [1.0 checklist](readiness.md)
 
-These steps apply to the 0.9.0-beta.1 build. Use a test account and sample data.
+These steps apply to the 0.9.0-beta.2 build. Use a test account and sample data.
 
 1. Open **Quick setup**. Run diagnostics. Check the selected environment before you connect. A child session uses your Windows account. A guest needs its own test app.
 2. Review access. With no saved policy, Restricted blocks launch arguments and starts with an empty list. Approve a trusted executable for each target. Review a changed local binary again. For a pending launch, approve once or for the connection and retry. Temporary consent expires. Use the saved list for repeated tests.

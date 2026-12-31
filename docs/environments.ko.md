@@ -16,7 +16,7 @@
 
 ## 환경 연결하기
 
-1. **권한 및 개인정보**에서 **제한 모드**를 선택하세요. 자식 세션에서 쓸 앱은 파일 선택 창에서 추가하세요. Sandbox와 Hyper-V에서 쓸 앱은 별도 입력란에 게스트 안의 전체 경로를 한 줄에 하나씩 입력하세요. 0.9.0-beta.1부터 Sandbox와 Hyper-V의 목록을 따로 관리합니다. 이전에 공유하던 항목은 양쪽에 표시됩니다. 워커가 각 게스트에서 실행 파일을 확인합니다. 이미 실행 중인 앱을 조회만 한다면 **관찰 전용**을 선택하세요.
+1. **권한 및 개인정보**에서 **제한 모드**를 선택하세요. 자식 세션에서 쓸 앱은 파일 선택 창에서 추가하세요. Sandbox와 Hyper-V에서 쓸 앱은 별도 입력란에 게스트 안의 전체 경로를 한 줄에 하나씩 입력하세요. 0.9.0-beta.2부터 Sandbox와 Hyper-V의 목록을 따로 관리합니다. 이전에 공유하던 항목은 양쪽에 표시됩니다. 워커가 각 게스트에서 실행 파일을 확인합니다. 이미 실행 중인 앱을 조회만 한다면 **관찰 전용**을 선택하세요.
 2. **Child Session**을 선택하면 [설치 안내](../GUIDE.ko.md)에 따라 자식 세션을 연결하고 해상도를 지정할 수 있습니다. 자식 세션은 현재 Windows 계정을 공유합니다.
 3. [Windows Sandbox](https://learn.microsoft.com/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-configure-using-wsb-file) 기능을 먼저 켜세요. **Windows Sandbox**를 선택하고 **세션 시작**을 누르면 새 창이 열립니다. 네트워크와 클립보드 공유는 꺼져 있습니다. 읽기 전용 입력 폴더와 쓰기 가능한 결과 폴더만 공유합니다. Windows 기본 앱을 사용하거나 테스트할 앱을 게스트 안에서 준비하세요. 호스트에 설치한 앱은 자동으로 복사되지 않습니다.
 4. [Hyper-V](https://learn.microsoft.com/windows-server/virtualization/hyper-v/powershell-direct)는 이 PC에서 실행 중인 Windows x64 테스트 VM에 연결합니다. 호스트에 Hyper-V 관리 권한과 Windows PowerShell 5.1용 Hyper-V 모듈이 필요합니다. 스크립트 실행 정책이 연결 스크립트를 허용해야 합니다. 게스트에서는 PowerShell Direct와 작업 스케줄러를 사용할 수 있는 계정으로 한 화면에만 로그인하고 잠금을 풀어 두세요. **Hyper-V**를 선택하고 **새로 고침**을 누르세요. VM 이름을 확인한 뒤 연결하세요. Windows 인증 창에서만 같은 게스트 계정으로 로그인하세요. 비밀번호는 MCP에 전달되지 않습니다. 앱은 게스트로 워커를 복사하고 임시 예약 작업으로 실행합니다. VM의 전원 상태는 바꾸지 않습니다.

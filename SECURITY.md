@@ -10,9 +10,9 @@ In version 0.4.0, connect only trusted test guests. The user connects guests in 
 
 Treat access to the MCP server as permission to run programs with your Windows account. Connect only trusted local clients and review tool requests. There is no network listener. Child sessions separate input but share account privileges. Startup apps may run again and single-instance apps can affect an existing session. Do not use a child session to inspect untrusted binaries.
 
-**Access & privacy** defaults to Restricted with capture and recording off in the 0.9.0-beta.1 build. Explicit saved policies, including Full access, still apply. Restricted and Observe only require approved executable paths, including for attachment. Restricted blocks launch arguments, linked paths and common command hosts. Observe only also blocks launches, input and resizing. Review approved applications and their extensions, child processes, macros and file access. New local approvals record a SHA-256 digest. Re-add a changed app after reviewing it. Older approvals and guest paths can lack a digest. These checks cannot prevent changes between validation and use. Choose applications in directories controlled by trusted administrators.
+**Access & privacy** defaults to Restricted with capture and recording off in the 0.9.0-beta.2 build. Review and save earlier policies before use. Restricted and Observe only require approved executable paths, including for attachment. Restricted blocks launch arguments, linked paths and common command hosts. Observe only also blocks launches, input and resizing. Review approved applications and their extensions, child processes, macros and file access. New local approvals record a SHA-256 digest. Re-add a changed app after reviewing it. Older approvals and guest paths can lack a digest. These checks cannot prevent changes between validation and use. Choose applications in directories controlled by trusted administrators.
 
-MCP has no tool for changing permissions. In the 0.9.0-beta.2 development build, the dashboard records a per-installation digest of the approved access file and temporary grant in the current user's registry. A file change alone cannot authorize a new policy. Missing or unconfirmed settings after an upgrade require review. Open **Access & privacy**, check every permission and save. If an approved file changes or disappears, the review starts with access locked. A fresh installation without a saved policy starts in Restricted mode.
+MCP has no tool for changing permissions. In the 0.9.0-beta.2 build, the dashboard records a per-installation digest of the approved access file and temporary grant in the current user's registry. A file change alone cannot authorize a new policy. Missing or unconfirmed settings after an upgrade require review. Open **Access & privacy**, check every permission and save. If an approved file changes or disappears, the review starts with access locked. A fresh installation without a saved policy starts in Restricted mode.
 
 This check only covers the cooperative tools. Programs running as the same Windows user can modify registry values, coordination files and executables. Use a disposable guest for untrusted workloads. Other installations, the diagnostic probe and standalone scripts have separate policies.
 
@@ -33,7 +33,7 @@ Contact the [maintainer](https://github.com/raeseoklee) privately before posting
 Use these instructions for 0.2.2 and later. Download the installer and the matching `.sha256` file into the same directory. Open PowerShell there. Set the version to match your download. Verify the digest and GitHub build attestation before starting setup.
 
 ```powershell
-$version = '0.9.0-beta.1'
+$version = '0.9.0-beta.2'
 $file = "EgoDesktop-$version-win-x64.exe"
 $expected = ((Get-Content "$file.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $expected) { throw 'Digest mismatch' }
