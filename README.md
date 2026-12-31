@@ -1,15 +1,17 @@
 # Ego Desktop
 
-**English** | [한국어](README.ko.md) · [Windows x64 installer](https://github.com/raeseoklee/ego-desktop/releases/latest) · [Setup](GUIDE.md) · [MCP reference](docs/automation.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md) · [llms.txt](llms.txt)
+**English** | [한국어](README.ko.md) · [Stable installer · Windows x64](https://github.com/raeseoklee/ego-desktop/releases/latest) · [Setup](GUIDE.md) · [MCP reference](docs/automation.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md) · [llms.txt](llms.txt)
 
 Ego Desktop is a local Model Context Protocol (MCP) server for Windows desktop automation. By default, an AI agent operates apps in a separate [Windows child session](https://learn.microsoft.com/windows/win32/termserv/child-sessions). You can keep typing and using your mouse on your own desktop.
 
 For example, the agent can look up stock levels in an inventory app while you write a report.
 
 > [!WARNING]
-> **Experimental.** Child and parent desktops use the same Windows account. They share access to files, settings and credentials. This development build starts in **Restricted** mode when no policy is saved. It blocks capture and recording by default. Existing settings remain in effect. The public 0.4.0 installer defaults to **Full access**, which permits arbitrary programs and arguments. Use test data.
+> **Experimental.** Child and parent desktops use the same Windows account. They share access to files, settings and credentials. The beta starts in **Restricted** mode when no policy is saved. It blocks capture and recording by default. Existing settings remain in effect. The public 0.4.0 installer defaults to **Full access**, which permits arbitrary programs and arguments. Use test data.
 
-> **0.9.0 development build** · [Quick setup, scenario editor and recovery](docs/workspace.md). The latest public release has a different feature set. [1.0 verification checklist](docs/readiness.md)
+> **[Download the Windows x64 beta · v0.9.0-beta.1](https://github.com/raeseoklee/ego-desktop/releases/tag/v0.9.0-beta.1)** · [Quick setup and scenarios](docs/workspace.md) · [Verification status](docs/readiness.md)
+>
+> Install the beta manually. Back up settings and scenarios first. Setup replaces the installed version. The updater offers stable releases only. Sandbox, Hyper-V and long sessions still need real-world testing. [Report issues](https://github.com/raeseoklee/ego-desktop/issues) without private data or raw logs.
 
 ## What can I ask my agent to do?
 
@@ -30,7 +32,7 @@ The screenshots use sample data. Click the preview to enlarge it.
 
 ## How do I get started?
 
-1. Download `EgoDesktop-<version>-win-x64.exe` from [GitHub Releases](https://github.com/raeseoklee/ego-desktop/releases/latest). The installer is unsigned. [Verify its origin](SECURITY.md#release-verification) before you run it.
+1. Download `EgoDesktop-<version>-win-x64.exe` from [the beta release](https://github.com/raeseoklee/ego-desktop/releases/tag/v0.9.0-beta.1). The installer is unsigned. [Verify its origin](SECURITY.md#release-verification) before you run it.
 2. Install Ego Desktop for your account. The installer includes the .NET runtime. Open **Ego Desktop** from Start.
 3. Open **Access & privacy**. Select the apps that the agent can use. Set the capture and recording permissions.
 4. Select **Child Session** under **Execution environment**. Select **Enable child sessions** if necessary. This changes a machine setting and requires administrator approval. For guests, see [Environment use cases and scenario comparison](docs/environments.md).

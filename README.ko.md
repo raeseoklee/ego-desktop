@@ -1,15 +1,17 @@
 # Ego Desktop
 
-[English](README.md) | **한국어** · [Windows x64 설치 파일](https://github.com/raeseoklee/ego-desktop/releases/latest) · [설치 안내](GUIDE.ko.md) · [MCP 사용법](docs/automation.ko.md) · [보안](SECURITY.ko.md) · [개인정보 처리방침](PRIVACY.ko.md) · [llms.txt](llms.txt)
+[English](README.md) | **한국어** · [정식 설치 파일 · Windows x64](https://github.com/raeseoklee/ego-desktop/releases/latest) · [설치 안내](GUIDE.ko.md) · [MCP 사용법](docs/automation.ko.md) · [보안](SECURITY.ko.md) · [개인정보 처리방침](PRIVACY.ko.md) · [llms.txt](llms.txt)
 
 Ego Desktop은 AI 에이전트가 별도의 Windows 화면에서 앱을 조작할 수 있도록 해 주는 로컬 MCP(Model Context Protocol) 서버입니다. 기본 설정에서는 에이전트가 [Windows 자식 세션](https://learn.microsoft.com/windows/win32/termserv/child-sessions)에서 작업합니다. 그동안 사용자는 원래 화면에서 마우스와 키보드를 계속 쓸 수 있습니다.
 
 예를 들어 에이전트가 재고 관리 앱에서 여러 품목의 수량을 조회하는 동안 사용자는 원래 화면에서 보고서를 작성할 수 있습니다.
 
 > [!WARNING]
-> **아직 실험 단계인 소프트웨어입니다.** 자식 세션과 원래 화면은 같은 Windows 계정을 사용하므로 파일, 설정, 자격 증명에 모두 접근할 수 있습니다. 이 개발 버전은 저장한 설정이 없으면 **제한 모드**로 시작하며 캡처와 녹화는 꺼져 있습니다. 기존 설정은 유지됩니다. 공개된 0.4.0의 기본값은 **전체 허용**입니다. 신뢰하는 클라이언트만 연결하세요. 테스트에는 예시 데이터를 사용하세요.
+> **아직 실험 단계인 소프트웨어입니다.** 자식 세션과 원래 화면은 같은 Windows 계정을 사용하므로 파일, 설정, 자격 증명에 모두 접근할 수 있습니다. 베타는 저장한 설정이 없으면 **제한 모드**로 시작하며 캡처와 녹화는 꺼져 있습니다. 기존 설정은 유지됩니다. 공개된 0.4.0의 기본값은 **전체 허용**입니다. 신뢰하는 클라이언트만 연결하세요. 테스트에는 예시 데이터를 사용하세요.
 
-> **0.9.0 개발 버전** · [빠른 설정, 시나리오 편집과 복구](docs/workspace.ko.md). 공개된 설치 파일과 지원 기능이 다릅니다. [1.0 출시 전 검증 목록](docs/readiness.ko.md)
+> **[Windows x64 베타 다운로드 · v0.9.0-beta.1](https://github.com/raeseoklee/ego-desktop/releases/tag/v0.9.0-beta.1)** · [빠른 설정과 시나리오 편집](docs/workspace.ko.md) · [검증 현황](docs/readiness.ko.md)
+>
+> 베타는 직접 설치해야 합니다. 기존 설치본을 교체하므로 설정과 시나리오를 먼저 백업하세요. 자동 업데이트는 정식 버전만 안내합니다. Sandbox와 Hyper-V의 실환경 검증과 장시간 성능 측정이 남아 있습니다. [문제를 제보할 때](https://github.com/raeseoklee/ego-desktop/issues) 개인정보와 원본 로그는 제외하세요.
 
 ## 에이전트에게 어떤 일을 맡길 수 있나요?
 
@@ -30,7 +32,7 @@ Ego Desktop은 AI 에이전트가 별도의 Windows 화면에서 앱을 조작�
 
 ## 처음에는 어떻게 설정하나요?
 
-1. [GitHub 릴리스](https://github.com/raeseoklee/ego-desktop/releases/latest)에서 `EgoDesktop-<버전>-win-x64.exe`를 내려받으세요. 설치 파일에는 코드 서명이 없으므로 실행 전에 [빌드 출처를 확인하세요](SECURITY.ko.md#설치-파일의-출처-확인).
+1. [베타 릴리스](https://github.com/raeseoklee/ego-desktop/releases/tag/v0.9.0-beta.1)에서 `EgoDesktop-<버전>-win-x64.exe`를 내려받으세요. 설치 파일에는 코드 서명이 없으므로 실행 전에 [빌드 출처를 확인하세요](SECURITY.ko.md#설치-파일의-출처-확인).
 2. 현재 사용자 계정에 설치한 뒤 시작 메뉴에서 **Ego Desktop**을 여세요. 설치 파일에는 .NET 런타임이 들어 있습니다.
 3. **권한 및 개인정보**에서 에이전트가 사용할 앱과 캡처 범위를 선택하고 녹화를 허용할지 정하세요.
 4. **실행 환경**에서 **Child Session**을 선택하세요. **기능 켜기**가 보이면 눌러 자식 세션을 활성화하세요. 이 설정은 PC 전체에 적용되므로 관리자 승인이 필요합니다. 게스트는 [환경별 활용 사례와 시나리오 비교 방법](docs/environments.ko.md)을 참고하세요.

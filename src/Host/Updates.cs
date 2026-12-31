@@ -3,6 +3,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -40,6 +41,11 @@ internal sealed record Release(Version Version,long Size,string Hash)
 internal static class Updates
 {
     public static readonly Version Current=new(typeof(Updates).Assembly.GetName().Version!.ToString(3));
+    public static readonly string DisplayVersion=typeof(Updates).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? Current.ToString();
+    // Release.Parse accepts stable releases only. The final version supersedes its own beta.
+    internal static bool IsNewer(Version stable)=>stable>Current ||
+        (stable==Current && DisplayVersion.StartsWith(Current+"-beta.",StringComparison.Ordinal));
     const string Endpoint="https://api.github.com/repos/raeseoklee/ego-desktop/releases/latest";
     static readonly HttpClient Client=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){
         Timeout=TimeSpan.FromMinutes(5),MaxResponseContentBufferSize=512*1024
@@ -93,7 +99,7 @@ internal static class Updates
             while(!token.IsCancellationRequested){
                 try{
                     var release=await Check(false,token);
-                    if(!token.IsCancellationRequested && Automatic && release!=null && release.Version>Current && release.Version!=shown){
+                    if(!token.IsCancellationRequested && Automatic && release!=null && IsNewer(release.Version) && release.Version!=shown){
                         notify(release);
                         shown=release.Version;
                     }
@@ -126,7 +132,7 @@ internal static class Updates
     public static async Task<string> Download(Release offered,IProgress<double> progress,CancellationToken token)
     {
         var release=await Check(true,token);
-        if(release==null || release!=offered || release.Version<=Current)throw new InvalidDataException();
+        if(release==null || release!=offered || !IsNewer(release.Version))throw new InvalidDataException();
         using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);
         limit.CancelAfter(TimeSpan.FromMinutes(5));
         var url=new Uri(release.Download);

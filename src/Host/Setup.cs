@@ -17,7 +17,7 @@ static class Recovery
     internal static bool Interrupted(){
         if(!File.Exists(Pending))return false;
         try{
-            if(!Version.TryParse(Exchange.Read<string>(Pending,200),out var target) || Updates.Current<target)return true;
+            if(!Version.TryParse(Exchange.Read<string>(Pending,200),out var target) || Updates.IsNewer(target))return true;
             File.Delete(Pending);
             return false;
         }catch(Exception){return true;}

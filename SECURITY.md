@@ -10,7 +10,7 @@ In version 0.4.0, connect only trusted test guests. The user connects guests in 
 
 Treat access to the MCP server as permission to run programs with your Windows account. Connect only trusted local clients and review tool requests. There is no network listener. Child sessions separate input but share account privileges. Startup apps may run again and single-instance apps can affect an existing session. Do not use a child session to inspect untrusted binaries.
 
-**Access & privacy** defaults to Restricted with capture and recording off in the 0.9.0 development build. Explicit saved policies, including Full access, still apply. Restricted and Observe only require approved executable paths, including for attachment. Restricted blocks launch arguments, linked paths and common command hosts. Observe only also blocks launches, input and resizing. Review approved applications and their extensions, child processes, macros and file access. New local approvals record a SHA-256 digest. Re-add a changed app after reviewing it. Older approvals and guest paths can lack a digest. These checks cannot prevent changes between validation and use. Choose applications in directories controlled by trusted administrators.
+**Access & privacy** defaults to Restricted with capture and recording off in the 0.9.0-beta.1 build. Explicit saved policies, including Full access, still apply. Restricted and Observe only require approved executable paths, including for attachment. Restricted blocks launch arguments, linked paths and common command hosts. Observe only also blocks launches, input and resizing. Review approved applications and their extensions, child processes, macros and file access. New local approvals record a SHA-256 digest. Re-add a changed app after reviewing it. Older approvals and guest paths can lack a digest. These checks cannot prevent changes between validation and use. Choose applications in directories controlled by trusted administrators.
 
 The MCP interface cannot grant itself new permissions. Local settings and coordination files are writable by this Windows account. A process running as that user can change or remove them. Removing the settings file restores Restricted with no approved apps. Use a disposable guest for untrusted workloads. Other installations, the diagnostic probe and standalone source scripts are separate from this installation's policy.
 
@@ -31,7 +31,7 @@ Contact the [maintainer](https://github.com/raeseoklee) privately before posting
 Use these instructions for 0.2.2 and later. Download the installer and the matching `.sha256` file into the same directory. Open PowerShell there. Set the version to match your download. Verify the digest and GitHub build attestation before starting setup.
 
 ```powershell
-$version = '0.4.0'
+$version = '0.9.0-beta.1'
 $file = "EgoDesktop-$version-win-x64.exe"
 $expected = ((Get-Content "$file.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $expected) { throw 'Digest mismatch' }
@@ -47,7 +47,7 @@ The updater accepts newer stable releases from this repository only. It requires
 
 ## Release maintainers
 
-- Push a stable version tag only after checking the tip of main. Tags initiate automatic publication. Keep main at the same commit until publication completes. Use a new version for corrections to an immutable release.
+- Push a stable or beta version tag only after checking the tip of main. Tags initiate automatic publication. Keep main at the same commit until publication completes. Use a new version for corrections to an immutable release.
 - Keep build jobs read-only. Only the release job receives publishing and attestation permissions. It checks the transferred file against the build digest and never executes it. The tag build transfers its installer through a temporary Actions artifact with one-day retention.
 - Review workflow changes, SDK and installer versions, NuGet hashes and [license notices](THIRD-PARTY-NOTICES.md) together. Use the SDK version selected by CI. Packaging restores the MCP single-file dependencies in locked mode and fails for high or critical NuGet advisories or audit source errors.
 - When deliberately updating MCP dependencies, regenerate the lock file from the repository root and inspect the diff before committing.

@@ -230,7 +230,7 @@ partial class Home : Window
     Release available;
     internal void ShowUpdate(Release release){
         available=release;
-        Edition.Text=release==null?Updates.Current.ToString():string.Format(Loc.Text("UpdateBadge"),release.Version);
+        Edition.Text=release==null?Updates.DisplayVersion:string.Format(Loc.Text("UpdateBadge"),release.Version);
         Edition.Foreground=release==null?Palette.Sub:Palette.Agent;
         Edition.FontWeight=release==null?FontWeights.Normal:FontWeights.Bold;
         AutomationProperties.SetName(Edition,Edition.Text);

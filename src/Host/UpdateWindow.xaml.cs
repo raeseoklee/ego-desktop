@@ -16,7 +16,7 @@ partial class UpdateWindow : Window
         Loc.Apply(this);
         Ui.WatchWorkArea(this);
         SourceInitialized+=delegate{Ui.Caption(this,Palette.Ground,Palette.Ink);};
-        Installed.Text="Ego Desktop   /   "+Updates.Current;
+        Installed.Text="Ego Desktop   /   "+Updates.DisplayVersion;
         Automatic.IsChecked=Updates.Automatic;
         Status("Updates","CheckHint");
         ContentRendered+=FirstCheck;
@@ -58,7 +58,7 @@ partial class UpdateWindow : Window
         try{
             var latest=await Updates.Check(true,lifetime.Token);
             if(lifetime.IsCancellationRequested)return;
-            offer=latest.Version>Updates.Current?latest:null;
+            offer=Updates.IsNewer(latest.Version)?latest:null;
             ((Home)Owner).ShowUpdate(offer);
             if(offer==null)Status("UpToDate","CheckHint");
             else{

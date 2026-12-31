@@ -46,7 +46,7 @@ partial class Home
     }
 
     async Task<string> DiagnosticsText(){
-        var report=new StringBuilder("Ego Desktop "+Updates.Current+" · Windows "+Environment.OSVersion.Version);
+        var report=new StringBuilder("Ego Desktop "+Updates.DisplayVersion+" · Windows "+Environment.OSVersion.Version);
         void Check(string name,string key)=>report.AppendLine().AppendLine().AppendLine(name).Append(Loc.Text(key));
         Check("Ego Desktop MCP",Installed("Worker.exe","EgoDesktop.Mcp.exe","GuestWorker.exe")?"ReadyCheck":"MissingFiles");
         try{Check(Loc.Text("PolicyCheck"),DesktopPolicy.Load().Mode.ToString());}

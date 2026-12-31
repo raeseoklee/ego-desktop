@@ -247,6 +247,12 @@ static class Local
         foreach(var (before,after) in new[]{("true","false"),("false","true"),("v0.12.3","v0.12.3-rc"),
             ("win-x64","win-arm64"),("github.com","example.org"),("sha256","sha1"),("uploaded","open")})
             Reject(()=>Release.Parse(json.Replace(before,after)),"untrusted release "+after);
+        Check(Updates.IsNewer(Updates.Current)==Updates.DisplayVersion.Contains("-beta."),"only beta offers matching stable version");
+        Check(!Updates.IsNewer(new Version(0,0,0)) && Updates.IsNewer(new Version(999,0,0)),"stable version ordering");
+        foreach(var invalid in new[]{json.Replace("v0.12.3","v0.12.3-beta.1"),json.Replace("\"prerelease\":false","\"prerelease\":true")}){
+            try{Release.Parse(invalid);Check(false,"beta excluded");}
+            catch(InvalidDataException){Check(true,"beta excluded");}
+        }
         Check(Updates.AllowedRedirect(new Uri("https://release-assets.githubusercontent.com/a")),"GitHub asset redirect");
         foreach(string url in new[]{"http://release-assets.githubusercontent.com/a","https://release-assets.githubusercontent.com.example.org/a","https://example.org","file:///test"})
             Check(!Updates.AllowedRedirect(new Uri(url)),"reject redirect");

@@ -3,7 +3,7 @@
 param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$From='0.4.0')
 $ErrorActionPreference='Stop'
 $to=([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
-if([version]$From -ge [version]$to -or [version]$From -lt [version]'0.4.0'){throw 'Unsupported upgrade pair'}
+if([version]$From -ge [version]($to.Split('-')[0]) -or [version]$From -lt [version]'0.4.0'){throw 'Unsupported upgrade pair'}
 $dir=Join-Path $env:TEMP "EgoDesktop-upgrade-$([guid]::NewGuid())"
 function Install-TestBuild([string]$Version,[string]$Language){
     $exe=Get-Item "artifacts/EgoDesktop-$Version-win-x64.exe"

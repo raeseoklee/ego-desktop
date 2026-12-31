@@ -99,3 +99,5 @@ node tests/mcp.mjs --guest-loop
 The bridge test runs the file exchange block locally under Windows PowerShell 5.1. Offline MCP tests simulate guest replies and revoke approval during replay. The loop tests run packaged workers in temporary directories. They check screen dimensions, pause and resume, a missing PID and comparison of two STOP results. These checks do not validate Windows authentication or rendering in a VM.
 
 Before release, use [dedicated desktops](environments.md). On each, check connection, preview scaling, input, capture, pause during a batch, manual return and disconnect. Check that closing the dashboard stops guest work. Compare a successful and a deliberately failing assertion on different targets. Confirm that the VM stays running and that closing Sandbox removes guest state.
+
+For a public beta, use a new `vX.Y.Z-beta.N` tag at the tip of main. N starts at 1. Match the project version. Pushing the tag publishes a GitHub pre-release and leaves the latest stable release in place.
