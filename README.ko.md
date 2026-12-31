@@ -1,6 +1,21 @@
 # Ego Desktop
 
-[English](README.md) | **한국어** · [정식 설치 파일 · Windows x64](https://github.com/raeseoklee/ego-desktop/releases/latest) · [설치 안내](GUIDE.ko.md) · [MCP 사용법](docs/automation.ko.md) · [보안](SECURITY.ko.md) · [개인정보 처리방침](PRIVACY.ko.md) · [llms.txt](llms.txt)
+[![Windows x64 정식 v0.4.0 다운로드](docs/media/stable.ko.svg)](https://github.com/raeseoklee/ego-desktop/releases/download/v0.4.0/EgoDesktop-0.4.0-win-x64.exe) [![Windows x64 베타 v0.9.0-beta.1 다운로드](docs/media/beta.ko.svg)](https://github.com/raeseoklee/ego-desktop/releases/download/v0.9.0-beta.1/EgoDesktop-0.9.0-beta.1-win-x64.exe)
+
+[![Windows 빌드 상태](https://img.shields.io/github/actions/workflow/status/raeseoklee/ego-desktop/windows.yml?branch=main&label=build&style=flat)](https://github.com/raeseoklee/ego-desktop/actions/workflows/windows.yml) [![MIT 라이선스](https://img.shields.io/github/license/raeseoklee/ego-desktop?style=flat)](LICENSE) [![전체 릴리스 파일 다운로드 수](https://img.shields.io/github/downloads/raeseoklee/ego-desktop/total?style=flat)](https://github.com/raeseoklee/ego-desktop/releases) [![GitHub Actions 빌드 출처 확인](https://img.shields.io/badge/provenance-GitHub%20Actions-116a52)](SECURITY.ko.md)
+
+[![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)](GUIDE.ko.md) [![.NET 10](https://img.shields.io/badge/%2ENET-10-512BD4)](Directory.Build.props) [![MCP 표준 입출력](https://img.shields.io/badge/MCP-stdio-2563EB)](docs/automation.ko.md) [![영어와 한국어 지원](https://img.shields.io/badge/UI-English%20%7C%20%ED%95%9C%EA%B5%AD%EC%96%B4-00796B)](GUIDE.ko.md)
+
+<details>
+<summary>GitHub 활동과 저장소 통계</summary>
+
+[![스타](https://img.shields.io/github/stars/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/stargazers) [![포크](https://img.shields.io/github/forks/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/forks) [![기여자](https://img.shields.io/github/contributors/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/graphs/contributors) [![열린 이슈](https://img.shields.io/github/issues/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/issues) [![열린 풀 리퀘스트](https://img.shields.io/github/issues-pr/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/pulls)
+
+[![최근 커밋](https://img.shields.io/github/last-commit/raeseoklee/ego-desktop/main?style=flat)](https://github.com/raeseoklee/ego-desktop/commits/main/) [![월간 커밋 수](https://img.shields.io/github/commit-activity/m/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/graphs/commit-activity) [![주요 언어 C#](https://img.shields.io/github/languages/top/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/tree/main/src) [![저장소 크기](https://img.shields.io/github/repo-size/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/tree/main)
+
+</details>
+
+[English](README.md) | **한국어** · [최신 정식 릴리스](https://github.com/raeseoklee/ego-desktop/releases/latest) · [설치 안내](GUIDE.ko.md) · [MCP 사용법](docs/automation.ko.md) · [보안](SECURITY.ko.md) · [개인정보 처리방침](PRIVACY.ko.md) · [llms.txt](llms.txt)
 
 Ego Desktop은 AI 에이전트가 별도의 Windows 화면에서 앱을 조작할 수 있도록 해 주는 로컬 MCP(Model Context Protocol) 서버입니다. 기본 설정에서는 에이전트가 [Windows 자식 세션](https://learn.microsoft.com/windows/win32/termserv/child-sessions)에서 작업합니다. 그동안 사용자는 원래 화면에서 마우스와 키보드를 계속 쓸 수 있습니다.
 

@@ -1,6 +1,21 @@
 # Ego Desktop
 
-**English** | [한국어](README.ko.md) · [Stable installer · Windows x64](https://github.com/raeseoklee/ego-desktop/releases/latest) · [Setup](GUIDE.md) · [MCP reference](docs/automation.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md) · [llms.txt](llms.txt)
+[![Download Stable v0.4.0 for Windows x64](docs/media/stable.svg)](https://github.com/raeseoklee/ego-desktop/releases/download/v0.4.0/EgoDesktop-0.4.0-win-x64.exe) [![Download Beta v0.9.0-beta.1 for Windows x64](docs/media/beta.svg)](https://github.com/raeseoklee/ego-desktop/releases/download/v0.9.0-beta.1/EgoDesktop-0.9.0-beta.1-win-x64.exe)
+
+[![Windows build status](https://img.shields.io/github/actions/workflow/status/raeseoklee/ego-desktop/windows.yml?branch=main&label=build&style=flat)](https://github.com/raeseoklee/ego-desktop/actions/workflows/windows.yml) [![MIT license](https://img.shields.io/github/license/raeseoklee/ego-desktop?style=flat)](LICENSE) [![Total release asset downloads](https://img.shields.io/github/downloads/raeseoklee/ego-desktop/total?style=flat)](https://github.com/raeseoklee/ego-desktop/releases) [![Verify GitHub Actions provenance](https://img.shields.io/badge/provenance-GitHub%20Actions-116a52)](SECURITY.md)
+
+[![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)](GUIDE.md) [![.NET 10](https://img.shields.io/badge/%2ENET-10-512BD4)](Directory.Build.props) [![MCP over stdio](https://img.shields.io/badge/MCP-stdio-2563EB)](docs/automation.md) [![English and Korean UI](https://img.shields.io/badge/UI-English%20%7C%20%ED%95%9C%EA%B5%AD%EC%96%B4-00796B)](GUIDE.md)
+
+<details>
+<summary>GitHub activity and repository stats</summary>
+
+[![Stars](https://img.shields.io/github/stars/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/stargazers) [![Forks](https://img.shields.io/github/forks/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/forks) [![Contributors](https://img.shields.io/github/contributors/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/graphs/contributors) [![Open issues](https://img.shields.io/github/issues/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/issues) [![Open pull requests](https://img.shields.io/github/issues-pr/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/pulls)
+
+[![Last commit](https://img.shields.io/github/last-commit/raeseoklee/ego-desktop/main?style=flat)](https://github.com/raeseoklee/ego-desktop/commits/main/) [![Monthly commits](https://img.shields.io/github/commit-activity/m/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/graphs/commit-activity) [![Top language C#](https://img.shields.io/github/languages/top/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/tree/main/src) [![Repository size](https://img.shields.io/github/repo-size/raeseoklee/ego-desktop?style=flat)](https://github.com/raeseoklee/ego-desktop/tree/main)
+
+</details>
+
+**English** | [한국어](README.ko.md) · [Latest stable release](https://github.com/raeseoklee/ego-desktop/releases/latest) · [Setup](GUIDE.md) · [MCP reference](docs/automation.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md) · [llms.txt](llms.txt)
 
 Ego Desktop is a local Model Context Protocol (MCP) server for Windows desktop automation. By default, an AI agent operates apps in a separate [Windows child session](https://learn.microsoft.com/windows/win32/termserv/child-sessions). You can keep typing and using your mouse on your own desktop.
 

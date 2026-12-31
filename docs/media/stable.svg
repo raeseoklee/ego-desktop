@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="118" height="30" viewBox="0 0 118 30" role="img" aria-label="Stable v0.4.0">
+  <rect width="118" height="30" rx="6" fill="#116a52"/>
+  <path fill="#000" opacity=".22" d="M6 0H68V30H6Q0 30 0 24V6Q0 0 6 0Z"/>
+  <path d="M14 8v9m-4-4 4 4 4-4m-10 6v2h12v-2" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#fff" font-family="Segoe UI,Arial,sans-serif" font-size="12" font-weight="600" text-anchor="middle">
+    <text x="45" y="19">Stable</text>
+    <text x="93" y="19">v0.4.0</text>
+  </g>
+</svg>
